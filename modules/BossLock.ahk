@@ -166,11 +166,23 @@ BlPointOnGameRetry(p, &r, aim) {
         if A_Index = 1
             EventLog(p.name, "BL_COVERED", "遊戲畫面被蓋住，再叫到前面一次｜蓋住的是：" BlCoverWho(r))
         BlActivate(p)
+        BlRaise(p)
         BlSleep(300)
         r := BlClientRect(p)
         pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
     }
     return pt
+}
+; v1.3.90.210：12/01 04:00:35 另一台放開嗨朵拉時，WinActivate 成功了但畫面還是被剛放開的小白貓視窗蓋住，重試也一樣
+; （前景換了、Z 順序沒跟上）→ 重試時先設成最上層再取消，把它硬拉到所有一般視窗上面（不改大小 / 位置、不搶焦點）
+BlRaise(p) {
+    global blTestDriver
+    if IsObject(blTestDriver)
+        return blTestDriver.HasOwnProp("Raise") ? blTestDriver.Raise(p) : 0
+    try {
+        DllCall("SetWindowPos", "Ptr", p.hwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)   ; HWND_TOPMOST
+        DllCall("SetWindowPos", "Ptr", p.hwnd, "Ptr", -2, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)   ; HWND_NOTOPMOST
+    }
 }
 ; 遊戲畫面中間是哪個視窗（查「被蓋住」用）：別的角色的遊戲視窗回傳角色名，其他回傳程式名 / 視窗類別（不記標題）
 BlCoverWho(r) {
