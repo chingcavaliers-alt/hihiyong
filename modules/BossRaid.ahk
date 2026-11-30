@@ -1861,6 +1861,8 @@ BrFinish(why) {
     try BossLockStop()
     left := [], failed := []
     lastDone := InStr(why, "最後一隻")
+    ; v1.3.90.204：掉落物改用寵物道具自動拾取，預設不再按空白鍵撿（[BossRaid] PickLoot=1 才撿）；背包數量照樣在離開前後各記一次
+    pickOn := BrIni("PickLoot", "0") = "1"
     ; v1.3.90.110：只讓一隻撿（11/24 14:05 欸等一隻就撿到 5 個，欸等等空按 25 秒）。撿的那隻先做，其他隻直接走
     looter := BrLooter()
     lootGot := -1, lootFull := Map(), picked := Map()
@@ -1884,14 +1886,14 @@ BrFinish(why) {
                     ; v1.3.90.192：離開被打斷重做時不再重撿（11/27 另一台：重撿從「現在」的背包算 → 多了 0 個 → 誤判背包滿、換人撿）
                     if picked.Has(p.name) {
                     }
-                    else if lastDone && p = looter {
+                    else if lastDone && pickOn && p = looter {
                         lootGot := BrPickLoot(p), picked[p.name] := 1
                         if lootGot = 0 {
                             brLootFull[p.name] := A_TickCount
                             try SendDiscordMessage("⚠️ HIHIYONG 冒險小隊打王：" p.name " 撿不到掉落物（背包可能滿了），改由其他角色撿；請有空時清一下 " p.name " 的背包")
                         }
                     }
-                    else if lastDone && lootGot = 0 && !lootFull.Has(p.name) && lootFull.Count = 0 {
+                    else if lastDone && pickOn && lootGot = 0 && !lootFull.Has(p.name) && lootFull.Count = 0 {
                         ; v1.3.90.179：只換一隻試（11/26 13:34 四隻輪流各撿 25 秒都 0 個：掉落物多半只有隊長 / 撿的那隻撿得到）
                         ; v1.3.90.178：撿的那隻一個都沒撿到（11/26 13:02 欸等「裝備道具欄已滿」）→ 還沒離開的下一隻接著撿
                         EventLog(p.name, "BR_LOOT", "上一隻沒撿到掉落物（背包可能滿了），改由 " p.name " 撿")
