@@ -1757,8 +1757,14 @@ BossRaidSetLoop(v) {
     IniWrite on ? "1" : "0", INI, "BossRaid", "Loop"
     if f.Length >= 2 && IsInteger(f[2])
         IniWrite Max(0, Integer(f[2])), INI, "BossRaid", "LoopMax"
-    if !on
+    if !on {
         SetTimer BrLoopStart, 0
+        ; v1.3.90.205：兩輪之間（等下一輪）關掉 → 也不算在打了，重開管理程式不自動接續
+        ; （11/30 16:54 另一台等下一輪時關掉，Running 還是 1，18:12 管理程式被重開後又自動開打）
+        global BR_STATE
+        if BR_STATE = "idle"
+            IniWrite "0", INI, "BossRaid", "Running"
+    }
     brLoopN := 0, brNoBossN := 0
     EventLog("GLOBAL", "BR_CFG", "自動進場打王：打完自動接下一輪＝" (on ? "開（最多 " BrIni("LoopMax", "0") " 輪，0 = 不限）" : "關"))
 }
