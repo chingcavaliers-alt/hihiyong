@@ -540,11 +540,24 @@ BrAlignCamera(p) {
     cur := BrCamYaw(pid)
     EventLog(p.name, "BR_CAMERA", "鏡頭轉到固定方向 " Round(brYaw * 57.2958) " 度｜差 " (cur = "" ? "?" : Round(Abs(BrWrap(brYaw - cur)) * 57.2958, 1)) " 度")
 }
+; 自動打王沒在跑（idle）卻還有卡著的右鍵（F10 / 停止後留下的）：全部放開
+BrReleaseLeftover() {
+    global blLocked, foregroundOwner, BL_STATE
+    held := 0
+    try held := blLocked.Count
+    if !held || foregroundOwner != "" || BL_STATE = "running" || BL_STATE = "waiting"
+        return
+    EventLog("GLOBAL", "BR_STEP", "開始自動打王：先放開之前留著的卡右鍵（" held " 隻）")
+    try BossLockStop()
+}
 ; ---- 開始 / 停止 ----
 BossRaidStart() {
     global BR_STATE, brStop, brEntered, foregroundOwner, apBusy, apRunStart, apLastOwn, BL_STATE, INI
     if BR_STATE != "idle" || BL_STATE = "running"
         return
+    ; v1.3.90.207：F10 / 按停止後留著的卡右鍵（F10 不放開）會讓自動打王一直被「多開打王卡右鍵中」擋住。
+    ; 要開始自動打王就先全部放開（開打後會重新卡）。11/30 18:34 另一台 F10 後 BR_WAIT 每 30 秒一次，要手動按「全部放開」
+    BrReleaseLeftover()
     why := ""
     try why := ApBlockerRaw()
     if why != "" || foregroundOwner != "" {
@@ -1753,6 +1766,7 @@ BrLoopStart() {
     global BR_STATE, dailyRunQueue, dailyRunning
     if BR_STATE != "idle" || BrIni("Loop", "0") != "1"
         return
+    BrReleaseLeftover()
     why := ""
     try why := ApBlockerRaw()
     try {
