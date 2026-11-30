@@ -155,6 +155,22 @@ BlPointOnGame(p, r, pref) {
             return c
     return 0
 }
+; 遊戲畫面中間是哪個視窗（查「被蓋住」用）：別的角色的遊戲視窗回傳角色名，其他回傳程式名 / 視窗類別（不記標題）
+BlCoverWho(r) {
+    global profiles
+    if !IsObject(r)
+        return "?"
+    hw := BlWindowAt(r.x + r.w // 2, r.y + r.h // 2)
+    if !hw
+        return "沒有視窗"
+    for q in profiles
+        if q.hwnd = hw
+            return "遊戲視窗 " q.name
+    t := ""
+    try t := WinGetProcessName("ahk_id " hw)
+    try t .= "／" WinGetClass("ahk_id " hw)
+    return t != "" ? t : "hwnd " hw
+}
 BlWindowAt(x, y) {
     global blTestDriver
     if IsObject(blTestDriver)
@@ -280,8 +296,20 @@ BlLockOne(p, aim) {
         return "讀不到遊戲畫面位置"
     ; 游標在這個視窗的畫面裡就照原位（王的位置），不在就放畫面中間
     pt := BlPointOnGame(p, r, aim)
+    ; v1.3.90.208：疊在一起的視窗剛叫到前面，有時還沒真的到最上層（12/01 00:17～00:51 另一台 6 次「被蓋住」，
+    ; 蓋住的多半是另一隻打王的遊戲視窗）→ 再叫到前面、等 0.3 秒再找，最多 2 次（「全部放開」v1.3.90.125 就是這樣做）
+    Loop 2 {
+        if IsObject(pt)
+            break
+        if A_Index = 1
+            EventLog(p.name, "BL_COVERED", "遊戲畫面被蓋住，再叫到前面一次｜蓋住的是：" BlCoverWho(r))
+        BlActivate(p)
+        BlSleep(300)
+        r := BlClientRect(p)
+        pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
+    }
     if !IsObject(pt)
-        return "遊戲畫面都被別的視窗蓋住，找不到地方按右鍵"
+        return "遊戲畫面都被別的視窗蓋住，找不到地方按右鍵（" BlCoverWho(r) "）"
     ; 選技能：F<欄> + 數字，讀回右鍵技能確認
     ; 讀技能欄偶爾讀不到（11/24 13:35 欸等等「沒有技能」，下一次又正常）：最多讀 4 次
     want := ""

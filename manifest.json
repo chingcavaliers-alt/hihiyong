@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.207",
+    "version":  "v1.3.90.208",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "ddbfffdceb1a91da401e247ae78b63bc32bd3ce227fe8e5f954c4b45224c54d6"
+                      "sha256":  "a21be3a42e00fe3ff122dedd694c8386560550534a44283b17f092a6951b8538"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "26aa127a2eef0977a0fcf54624a8bbda7cb5ee72fe2f32759cd13889a3e227ee"
+                      "sha256":  "e36c7c1f27f4224c8f64a25aea0909bbe37d47217876e3df56c2eef4f2515802"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -151,11 +151,11 @@
                   },
                   {
                       "path":  "modules\\BossLock.ahk",
-                      "sha256":  "74d5f0bf166afcf79afa8815a35a69aa08a00bbdd1865676bb7e1385be22e313"
+                      "sha256":  "00c089831d5bdecc8339f48cfdb7597cd82a438a3c09c306a6b27c405d571d82"
                   },
                   {
                       "path":  "modules\\BossRaid.ahk",
-                      "sha256":  "bbdd19c85e65dd5ae197a3ae0d66117c4b1a4328480be38d578882509480e161"
+                      "sha256":  "6be5531abbc436706beb28ea4965aff8635469128ad024f60899639cfe0832b3"
                   },
                   {
                       "path":  "modules\\BossTimer.ahk",
@@ -603,7 +603,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "0a334156e53c68b4a0a22855beca6a464f5bc2b6710fef0c04c5941a4b6e53b8"
+                      "sha256":  "0db6950eaabf0f58ee9fa25fee3e02d845ec71cb91c259050c42ffe492af4811"
                   },
                   {
                       "path":  "登入測試.bat",

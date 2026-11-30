@@ -1573,7 +1573,7 @@ BrCharStateText(p) {
     t := "action=" (me.HasOwnProp("action") ? me.action : "?")
     try t .= " actState=" Format("0x{:X}", me.actState)
     try t .= " 右鍵技能=" me.runSkill
-    try t .= " 技能欄=F" (me.skillBar + 1)
+    try t .= " 選到第 " (me.skillBar + 1) " 格"   ; skillBar 是格號（0 起），不是 F 欄
     return t
 }
 ; 和 BrAimChar 一樣（共用最前面那隻視窗算的位置），但指定高度、左右偏移
