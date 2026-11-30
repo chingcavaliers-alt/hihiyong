@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.208",
+    "version":  "v1.3.90.209",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "a21be3a42e00fe3ff122dedd694c8386560550534a44283b17f092a6951b8538"
+                      "sha256":  "c88060e01473a02a77bc0d6ac0412e7b7547c87371c0a70d6416ceb56b3287c1"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "e36c7c1f27f4224c8f64a25aea0909bbe37d47217876e3df56c2eef4f2515802"
+                      "sha256":  "41cc9dce69d9b5b6a038675a63293918fbe63575506708e53886d0e771829886"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -151,7 +151,7 @@
                   },
                   {
                       "path":  "modules\\BossLock.ahk",
-                      "sha256":  "00c089831d5bdecc8339f48cfdb7597cd82a438a3c09c306a6b27c405d571d82"
+                      "sha256":  "b6950f3837e9d6b46ef58391635d57ef7793cec7a68c9f44a13f0a8bd89a43cf"
                   },
                   {
                       "path":  "modules\\BossRaid.ahk",
@@ -603,7 +603,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "0db6950eaabf0f58ee9fa25fee3e02d845ec71cb91c259050c42ffe492af4811"
+                      "sha256":  "de3bd0f25835bca083255234e1a620bcb8ae9b45f87385515510c2acc0a42ea7"
                   },
                   {
                       "path":  "登入測試.bat",

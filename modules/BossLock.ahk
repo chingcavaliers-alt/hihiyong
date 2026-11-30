@@ -155,6 +155,23 @@ BlPointOnGame(p, r, pref) {
             return c
     return 0
 }
+; v1.3.90.208：疊在一起的視窗剛叫到前面，有時還沒真的到最上層（12/01 00:17～00:51 另一台 6 次「被蓋住」，
+; 蓋住的多半是另一隻打王的遊戲視窗）→ 再叫到前面、等 0.3 秒再找，最多 2 次。
+; v1.3.90.209：卡右鍵、全部放開、放開一隻都用這個（12/01 01:16～02:24 另一台換王放開失敗 4 次，放開原本只重試 1 次）
+BlPointOnGameRetry(p, &r, aim) {
+    pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
+    Loop 2 {
+        if IsObject(pt)
+            break
+        if A_Index = 1
+            EventLog(p.name, "BL_COVERED", "遊戲畫面被蓋住，再叫到前面一次｜蓋住的是：" BlCoverWho(r))
+        BlActivate(p)
+        BlSleep(300)
+        r := BlClientRect(p)
+        pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
+    }
+    return pt
+}
 ; 遊戲畫面中間是哪個視窗（查「被蓋住」用）：別的角色的遊戲視窗回傳角色名，其他回傳程式名 / 視窗類別（不記標題）
 BlCoverWho(r) {
     global profiles
@@ -295,19 +312,7 @@ BlLockOne(p, aim) {
     if !IsObject(r) || r.w < 100
         return "讀不到遊戲畫面位置"
     ; 游標在這個視窗的畫面裡就照原位（王的位置），不在就放畫面中間
-    pt := BlPointOnGame(p, r, aim)
-    ; v1.3.90.208：疊在一起的視窗剛叫到前面，有時還沒真的到最上層（12/01 00:17～00:51 另一台 6 次「被蓋住」，
-    ; 蓋住的多半是另一隻打王的遊戲視窗）→ 再叫到前面、等 0.3 秒再找，最多 2 次（「全部放開」v1.3.90.125 就是這樣做）
-    Loop 2 {
-        if IsObject(pt)
-            break
-        if A_Index = 1
-            EventLog(p.name, "BL_COVERED", "遊戲畫面被蓋住，再叫到前面一次｜蓋住的是：" BlCoverWho(r))
-        BlActivate(p)
-        BlSleep(300)
-        r := BlClientRect(p)
-        pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
-    }
+    pt := BlPointOnGameRetry(p, &r, aim)
     if !IsObject(pt)
         return "遊戲畫面都被別的視窗蓋住，找不到地方按右鍵（" BlCoverWho(r) "）"
     ; 選技能：F<欄> + 數字，讀回右鍵技能確認
@@ -490,15 +495,10 @@ BossLockStop() {
                     r := BlClientRect(p)
                     ; v1.3.90.102：11/24 12:31 實測按頁面的「全部放開」沒放開：游標停在管理程式上，右鍵按到管理程式而不是遊戲。
                     ; 改找遊戲畫面裡「游標底下真的是這個遊戲視窗」的點（游標原位 → 畫面中間 → 四個角附近）
-                    pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
-                    if !IsObject(pt) {   ; v1.3.90.125：11/24 17:02 欸等等一次「被蓋住」：再叫到前面一次、等 0.3 秒再找
-                        BlActivate(p)
-                        BlSleep(300)
-                        r := BlClientRect(p)
-                        pt := IsObject(r) ? BlPointOnGame(p, r, aim) : 0
-                    }
+                    ; v1.3.90.125：11/24 17:02 欸等等一次「被蓋住」：再叫到前面、等 0.3 秒再找（v1.3.90.209 起最多 2 次）
+                    pt := BlPointOnGameRetry(p, &r, aim)
                     if !IsObject(pt) {
-                        EventLog(p.name, "BL_FAIL", "放開失敗｜遊戲畫面都被別的視窗蓋住，找不到地方按右鍵")
+                        EventLog(p.name, "BL_FAIL", "放開失敗｜遊戲畫面都被別的視窗蓋住，找不到地方按左鍵（" BlCoverWho(r) "）")
                         continue
                     }
                     BlSetCursor(pt.x, pt.y)
@@ -547,9 +547,9 @@ BlReleaseOne(p) {
     if !IsObject(r)
         return "讀不到遊戲畫面位置"
     c := BlCursor()
-    pt := BlPointOnGame(p, r, c)
+    pt := BlPointOnGameRetry(p, &r, c)
     if !IsObject(pt)
-        return "遊戲畫面被蓋住"
+        return "遊戲畫面被蓋住（" BlCoverWho(r) "）"
     out := BlOutsidePoint(r, pt)
     if !IsObject(out)
         return "畫面外沒有地方按左鍵"
