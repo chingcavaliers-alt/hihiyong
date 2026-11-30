@@ -811,8 +811,8 @@ BrBeginFightSafe(note := "") {
 BrBeginFight(note := "") {
     global brBoss, brSeen, brLastBossAt, brFightStart, brSawLast, BR_STATE, brEntered
     global brInv, brRelockAt
-    global brCast
-    brCast := Map()
+    global brCast, brStale
+    brCast := Map(), brStale := Map()
     brBoss := 0, brSeen := [], brLastBossAt := A_TickCount, brFightStart := A_TickCount, brSawLast := false, brRelockAt := 0
     global brUserPt
     brUserPt := 0
@@ -900,6 +900,22 @@ BrFightTick() {
             EventLog("GLOBAL", "BR_INSTANCE", "打王中發現被分到不同的王地圖分身：" split "｜全部離開，組好隊再重進")
             BrFinish("打王中分到不同的王地圖分身")
             return
+        }
+    }
+    global BR_STALE_MS
+    static staleAt := 0
+    if A_TickCount - staleAt >= 5000 {
+        staleAt := A_TickCount
+        stale := BrStaleCheck(A_TickCount)
+        if stale.Length {
+            names := []
+            for q in stale
+                names.Push(q.name)
+            EventLog("GLOBAL", "BR_STALE", "一直在施法但王的血量 " BR_STALE_MS // 1000 " 秒沒變（遊戲跟伺服器斷了、沒有跳斷線視窗）：" BcJoin(names) "｜重新登入")
+            if BrRelogStuck(names, "冒險小隊打王：一直在施法但王的血量 " BR_STALE_MS // 1000 " 秒沒變") {
+                BrPause("有角色在重新登入")
+                return
+            }
         }
     }
     top := BrTop()
@@ -1209,7 +1225,8 @@ BrBlockedNow() {
 BrPause(why) {
     global brPauseReq, brPauseWhy, brPausedAt, BR_STATE
     SetTimer BrFightTick, 0
-    global brPauseEmptyAt
+    global brPauseEmptyAt, brStale
+    brStale := Map()   ; 暫停中沒人打，王血量不變不算
     brPauseWhy := why, brPausedAt := A_TickCount, brPauseEmptyAt := 0
     EventLog("GLOBAL", "BR_PAUSE", "冒險小隊打王暫停：" why "｜先放開右鍵讓路，做完再回來")
     try BossLockStop()
@@ -1579,7 +1596,7 @@ BrFakeOnline(chars) {
         SetTimer BrLoopStart, -60000
 }
 ; v1.3.90.202：離不開王地圖的角色走重新登入（和假在線同一條路，有開「假在線自動恢復」的才會做）；回傳送出重新登入的隻數
-BrRelogStuck(names) {
+BrRelogStuck(names, detail := "冒險小隊打王：離不開王的地圖") {
     global profiles
     fn := "SoftDisconnectConfirmed", n := 0
     for i, q in profiles
@@ -1587,15 +1604,43 @@ BrRelogStuck(names) {
             if q.name = nm && q.HasOwnProp("softAutoRecover") && q.softAutoRecover {
                 q.memSoftAlerted := 1
                 try {
-                    %fn%(i, q, "冒險小隊打王：離不開王的地圖")
+                    %fn%(i, q, detail)
                     n += 1
                 }
             }
     if n {
-        EventLog("GLOBAL", "BR_LEAVE_RELOG", "離不開王的地圖，重新登入：" BcJoin(names))
-        try SendDiscordMessage("🔌 HIHIYONG 冒險小隊打王：" BcJoin(names) " 離不開王的地圖，重新登入，登入完、組好隊後自動接下一輪")
+        EventLog("GLOBAL", "BR_LEAVE_RELOG", detail "，重新登入：" BcJoin(names))
+        try SendDiscordMessage("🔌 HIHIYONG " detail "：" BcJoin(names) " 重新登入，登入完、組好隊後自動接著打")
     }
     return n
+}
+; v1.3.90.203：遊戲跟伺服器斷了但沒跳「網路連線中斷」（11/30 15:00 另一台欸等、小白貓：施法動作照樣有、聊天也收得到，
+; 萬象神裁 15 分鐘打不死、出口沒有確認框，打王角色又不參加血量投票，一直沒被抓到）。
+; 每 5 秒看每隻自己畫面上的王：同一隻王、血量 BR_STALE_MS 都沒變，而且這段時間 7 成以上在施法 → 這隻判斷斷線。回傳這些角色
+global BR_STALE_MS := 180000, brStale := Map()
+BrStaleCheck(now) {
+    global brEntered, brStale, BR_STALE_MS, BR_MAP_BOSS
+    out := []
+    for q in brEntered {
+        b := 0, me := 0
+        try b := BrFindBoss(q.pid)
+        try me := MiningCharState(q.pid)
+        if !IsObject(b) || b.hp <= 0 || !IsObject(me) || !me.HasOwnProp("action") || BrMap(q.pid) != BR_MAP_BOSS {
+            try brStale.Delete(q.name)
+            continue
+        }
+        s := brStale.Has(q.name) ? brStale[q.name] : 0
+        if !IsObject(s) || s.glob != b.glob || s.hp != b.hp || s.pid != q.pid {
+            brStale[q.name] := {glob: b.glob, hp: b.hp, pid: q.pid, at: now, n: 0, cast: 0}
+            continue
+        }
+        s.n += 1, s.cast += me.action = 3 ? 1 : 0
+        if now - s.at >= BR_STALE_MS && s.cast * 10 >= s.n * 7 {
+            out.Push(q)
+            brStale.Delete(q.name)
+        }
+    }
+    return out
 }
 ; 一輪結束：要不要接下一輪。回傳給人看的說明（不接回傳空字串）
 BrLoopNext(why, failedN) {
