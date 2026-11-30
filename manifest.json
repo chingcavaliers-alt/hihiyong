@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.199",
+    "version":  "v1.3.90.200",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "43cf3d4e5b14af2faa3b582e9914fb571190636675e8c8e44a503ebdf7c87c8f"
+                      "sha256":  "5845465eb51acc23aa31eb24b3a33a069109f1ed86db23ac15536d02bc271b00"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "6d92cda13105c86357b634d176a639ce6e4c5d289f2f52aa9789a1901c35f6a7"
+                      "sha256":  "d7ea98a1349c771ebcb462a7674212572e6f2a8fe8495551724305fda6c2b5ee"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -311,7 +311,7 @@
                   },
                   {
                       "path":  "modules\\WebUI.ahk",
-                      "sha256":  "f9d7feba33a1bfa7c33427708fe0b3976a799ac0822e12ff02a53dafe2615f45"
+                      "sha256":  "eda6ed98cd0537dd3928f63c0795c3e7db6cb874a1d61d0870644791a8a48bca"
                   },
                   {
                       "path":  "offsets_db\\6AE9CFCB-2103000.ini",
@@ -603,7 +603,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "671dc0e06141908b7b900bdf45859b1880a4f37605e2db043bcaf48551b77ba7"
+                      "sha256":  "c077bc96f462bf53fa59dc4bbe5af65abb1e5e62e4efbc09ab0ccdefb07bef15"
                   },
                   {
                       "path":  "登入測試.bat",

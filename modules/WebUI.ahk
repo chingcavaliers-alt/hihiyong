@@ -61,8 +61,13 @@ WebNavigationCompleted(sender,args) {
     if !args.IsSuccess
         return
     webReady:=true
-    RefreshGames()
-    PushWebState()
+    ; v1.3.90.200：這兩步出錯也要繼續往下設定監控計時器（11/30 12:25 另一台 RefreshGames 跳錯誤視窗，監控、斷線守門、自動更新都沒啟動）
+    try RefreshGames()
+    catch as e
+        try EventLog("GLOBAL", "STARTUP_WARN", "啟動時讀遊戲視窗清單失敗：" e.Message)
+    try PushWebState()
+    catch as e
+        try EventLog("GLOBAL", "STARTUP_WARN", "啟動時更新畫面失敗：" e.Message)
     ; UI 先出現，再啟動背景監控，降低啟動時與 WebView 初始化搶資源。
     SetTimer MonitorTick, 2000
     SetTimer CommittedRecheckTick, 60000   ; 登入後流程異常的角色：每分鐘用記憶體再確認一次
