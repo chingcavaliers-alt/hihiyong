@@ -903,13 +903,22 @@ BrFightTick() {
         if BL_STATE = "locked" && !brRelockAt {
             stuck := BrCastSample(now)
             BrCircle(top, b, now)   ; 有角色 2 秒以上沒施法：游標在王周圍繞圈（疊在一起的視窗都吃得到游標位置）
-            if IsObject(stuck) {   ; 有一隻 8 秒沒施法：重卡（離站位太遠先走回去）
+            if stuck.Length {   ; 有角色 8 秒沒施法：重卡（離站位太遠先走回去）
                 ; v1.3.90.152：重卡時游標會拖到視窗外放開，疊在一起的其他隻那一下也碰不到王 → 會被判沒施法、又去重卡，一隻接一隻停不下來
                 ; （23:11～23:15 重卡 39 次）。同一隻 25 秒內不重卡第二次；重卡完所有角色都重新計 8 秒
-                c := brCast[stuck.name]
-                if !c.HasOwnProp("fixAt") || A_TickCount - c.fixAt >= 25000 {
+                ; v1.3.90.199：每隻沒施法、不在冷卻中的都各自重卡（以前只看第一隻，它在冷卻中其他隻就都不處理）
+                fixed := 0
+                for sp in stuck {
+                    c := brCast[sp.name]
+                    if c.HasOwnProp("fixAt") && A_TickCount - c.fixAt < 25000
+                        continue
                     c.fixAt := A_TickCount
-                    BrCastFix(stuck, b)
+                    BrCastFix(sp, b)
+                    fixed += 1
+                    if brStop
+                        break
+                }
+                if fixed {
                     for nm, cc in brCast
                         cc.idleSince := A_TickCount
                     brLockTick := A_TickCount
@@ -1365,10 +1374,11 @@ BrCircle(top, b, now) {
     BlSetCursor(center.x + o[1], center.y + o[2])
     brAimPt := {x: center.x + o[1], y: center.y + o[2]}
 }
-; 取樣一次每隻的動作；回傳「連續 8 秒沒施法」的那隻（沒有回傳 0）
+; 取樣一次每隻的動作；回傳「連續 8 秒沒施法」的角色清單（沒有回傳空陣列）
+; v1.3.90.199：以前只回傳第一隻。11/30 11:55 幽冥鐵衛欸等、嗨朵拉都沒施法，每次都回傳欸等（25 秒冷卻中也是），嗨朵拉一直沒被重卡
 BrCastSample(now) {
     global brCast, brEntered
-    stuck := 0
+    stuck := []
     for p in brEntered {
         if !brCast.Has(p.name)
             brCast[p.name] := {n: 0, cast: 0, idleSince: now, w: 0, wc: 0}
@@ -1382,24 +1392,32 @@ BrCastSample(now) {
         c.n += 1, c.w += 1
         if me.action = 3
             c.cast += 1, c.wc += 1, c.idleSince := now
-        else if now - c.idleSince >= 8000 && !IsObject(stuck)
-            stuck := p
+        else if now - c.idleSince >= 8000
+            stuck.Push(p)
         ; v1.3.90.181：斷斷續續有施法（不會連續 8 秒沒施法）但 30 秒內施法不到 40%，也當作沒打到王處理（走回站位、重卡）。
         ; （11/26 15:27 小白貓進場走到離站位 17 被擋住，整輪施法 15%，因為偶爾有施法一直沒被救）
         if c.w >= 60 {
             low := c.wc * 100 < c.w * 40
             c.w := 0, c.wc := 0
-            if low && !IsObject(stuck)
-                stuck := p
+            if !low
+                c.fixN := 0   ; 這 30 秒有正常施法：之後再卡住從頭（先用記住的高度）
+            if low && !BrHasChar(stuck, p)
+                stuck.Push(p)
         }
     }
     return stuck
+}
+BrHasChar(list, p) {
+    for q in list
+        if q.name = p.name
+            return true
+    return false
 }
 ; v1.3.90.138：8 秒沒施法的處理。11/24 20:12 王跑到 (-118,62)（平常在 (-135,70)），欸等的技能距離短，站在原位一直重卡、一直打不到（施法 6%）。
 ; 離王超過 12 → 放開、走到王旁邊（王和人物之間、離王 8）→ 用「換高度試」的方式重卡（BrLockAll）
 BrCastFix(p, b) {
     ; v1.3.90.149：離固定站位太遠（> 10，被擠走 / 走偏 / 進場沒走到）才走回站位；其他直接用這隻王的高度重卡（不再每次試 8 個高度，那樣每輪卡 30 秒）
-    global foregroundOwner, apBusy, apRunStart, apLastOwn, BR_STAND
+    global foregroundOwner, apBusy, apRunStart, apLastOwn, BR_STAND, brCast
     me := 0
     try me := MiningCharState(p.pid)
     ds := IsObject(me) ? Sqrt((me.x - BR_STAND.x) ** 2 + (me.z - BR_STAND.z) ** 2) : 0
@@ -1416,11 +1434,64 @@ BrCastFix(p, b) {
             foregroundOwner := "", apBusy := false, apRunStart := 0
         }
     }
+    c := 0
+    try c := brCast[p.name]
+    n := IsObject(c) && c.HasOwnProp("fixN") ? c.fixN : 0
+    if IsObject(c)
+        c.fixN := n + 1
+    if n >= 1 {   ; v1.3.90.199：同一隻王已經重卡過還是沒施法 → 換別的高度 / 左右偏一點試（不記住，下次還是先用記住的高度）
+        BrCastFixAlt(p, b, n)
+        return
+    }
     aim := BrAimChar(p)
     if !IsObject(aim)
         return
     err := BlRelockOne(p, aim)
     EventLog(p.name, "BR_CAST_RELOCK", "連續 8 秒沒有施法，重新卡右鍵" (err = "" ? "" : "｜失敗：" err))
+}
+; v1.3.90.199：11/30 幽冥鐵衛 5 場重卡 2～4 次都回到同一個點（高度 22）、都沒救回來，該王從 33 秒拖到 1 分 20 秒。
+; 第 2 次起每次試 3 個不同的點（換高度、左右偏 20 像素），1.2 秒內有施法就停
+BrCastFixAlt(p, b, n) {
+    global brStop
+    base := BrAimH(b.name)
+    cands := []
+    for h in [base, 13, 9, 17, 5, 22, 28, 2, 35]
+        for dx in (h = base ? [-20, 20] : [0])
+            cands.Push({h: h, dx: dx})
+    k := Mod((n - 1) * 3, cands.Length)
+    tried := ""
+    Loop 3 {
+        if brStop
+            return
+        cd := cands[Mod(k + A_Index - 1, cands.Length) + 1]
+        aim := BrAimCharH(p, cd.h, cd.dx)
+        if !IsObject(aim)
+            continue
+        err := BlRelockOne(p, aim)
+        tag := "高度 " cd.h (cd.dx ? "、偏 " cd.dx : "")
+        if err != "" {
+            EventLog(p.name, "BR_CAST_RELOCK", "第 " (n + 1) " 次重卡（" tag "）失敗：" err)
+            return
+        }
+        if BrCasting(p, 1200) {
+            EventLog(p.name, "BR_CAST_RELOCK", "第 " (n + 1) " 次重卡：換點有施法了（" tag "）" (tried = "" ? "" : "｜沒用：" tried))
+            return
+        }
+        tried .= (tried = "" ? "" : "、") tag
+    }
+    EventLog(p.name, "BR_CAST_RELOCK", "第 " (n + 1) " 次重卡：換了 3 個點還是沒施法（" tried "）")
+}
+; 和 BrAimChar 一樣（共用最前面那隻視窗算的位置），但指定高度、左右偏移
+BrAimCharH(p, h, dx := 0) {
+    t := BrTop(), tb := BrFindBoss(t.pid), w := t
+    if !IsObject(tb) || tb.hp <= 0
+        tb := BrFindBoss(p.pid), w := p
+    if !IsObject(tb) || tb.hp <= 0
+        return 0
+    sp := MnScreenPt(w.pid, tb.x, tb.y + h, tb.z), r := BlClientRect(w)
+    if sp.x < 0 || !IsObject(r)
+        return 0
+    return {x: r.x + Round(sp.x * r.w / 1024) + dx, y: r.y + Round(sp.y * r.h / 768)}
 }
 ; 這隻王的施法比例寫日誌，然後歸零
 BrCastReport(bossName) {
@@ -1432,7 +1503,7 @@ BrCastReport(bossName) {
         txt .= (txt = "" ? "" : "｜") nm " " (c.n ? Round(c.cast * 100 / c.n) "%" : "?")
     EventLog("GLOBAL", "BR_CAST_RATE", (bossName != "" ? bossName "：" : "") "施法中比例（每 0.5 秒看一次人物動作）｜" txt)
     for nm, c in brCast
-        c.n := 0, c.cast := 0
+        c.n := 0, c.cast := 0, c.fixN := 0
 }
 ; v1.3.90.183：傳送卡右鍵都沒反應 = 假在線：這一輪參加的角色全部關掉遊戲重新登入（有開「假在線自動恢復」的），
 ; 重新登入完、隊伍組好再自動接下一輪（BrLoopStart 會等重新登入 / 組隊）
