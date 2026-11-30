@@ -1,4 +1,4 @@
-; 自動進場打王（v1.3.90.105）：多開打王頁勾「參加」的角色一隻一隻進場 → 全部進場後游標放到王的血條上、每隻卡右鍵 →
+﻿; 自動進場打王（v1.3.90.105）：多開打王頁勾「參加」的角色一隻一隻進場 → 全部進場後游標放到王的血條上、每隻卡右鍵 →
 ; 王死了會再出現下一隻（游標跟著移到新的王身上），最後一隻「路西法」打完 → 全部放開 → 每隻走回出發點點「確認」回學院廣場。
 ; 進場（11/24 12:55 欸等示範錄製）：背包右鍵「波斯貓傳送卡」→ 波斯貓集結區（地圖 179）→ 走到地上的法陣 (13,-11) 按空白鍵 →
 ; 王的地圖（201）出發點 (-169,-160)，王在 (-135,70)。背包沒有波斯貓傳送卡的角色略過。
@@ -870,6 +870,8 @@ BrFightTick() {
         SetTimer BrFightTick, 0
         return
     }
+    global brFightBeat
+    brFightBeat := A_TickCount
     global emergencyStop
     if emergencyStop {   ; F10
         SetTimer BrFightTick, 0
@@ -1101,6 +1103,9 @@ BrDhYield(p) {
 ; v1.3.90.174：打王的角色有設定組隊、但隊伍還沒組好（例如重新登入後被踢出隊伍）→ 回傳原因；組好了 / 沒開自動組隊回傳空字串。
 ; 暫停後要回去打、或兩輪之間要接下一輪之前，先等自動組隊把人邀回來（最多 5 分鐘）
 global brPartyWaitSince := 0
+; v1.3.90.197：等過 5 分鐘放棄的原因記下來，同一個原因不再重新等（11/29 08:18～09:17 欸等每日討伐死亡中，
+; BrLoopStart 等滿 5 分鐘放行後 BossRaidStart 又從頭等 5 分鐘、30 秒後重試，一小時都沒進場）
+global brPartyGaveUp := ""
 BrPartyPending(names) {
     global profiles
     try {
@@ -1139,10 +1144,12 @@ BrPartyPending(names) {
     return ""
 }
 BrPartyWait(names) {   ; 要等就回傳原因（等超過 5 分鐘就不等了，回傳空字串）
-    global brPartyWaitSince
+    global brPartyWaitSince, brPartyGaveUp
     why := BrPartyPending(names)
-    if why = "" {
+    if why = "" || why = brPartyGaveUp {
         brPartyWaitSince := 0
+        if why = ""
+            brPartyGaveUp := ""
         return ""
     }
     if !brPartyWaitSince {
@@ -1151,7 +1158,7 @@ BrPartyWait(names) {   ; 要等就回傳原因（等超過 5 分鐘就不等了�
     }
     if A_TickCount - brPartyWaitSince > 300000 {
         EventLog("GLOBAL", "BR_WAIT", "等組隊超過 5 分鐘（" why "），先繼續打王")
-        brPartyWaitSince := 0
+        brPartyWaitSince := 0, brPartyGaveUp := why
         return ""
     }
     return why
@@ -1916,6 +1923,70 @@ BrResumeCheck() {
     BossRaidStart()
 }
 SetTimer BrResumeCheck, 5000
+; v1.3.90.198：打王中流程整個停住的看門狗（11/30 04:10 另一台第 22 輪第 4 隻卡右鍵後，打王和事件日誌停了 4 小時，
+; 計時器（LagProbe / Signals）照跑、斷線也沒偵測到，08:04 手動重開才接續）。打王中超過 6 分鐘沒跑到 BrFightTick：
+; 把當下狀態和最近執行的程式行存到 Logs\BR_STALL_*.txt（查原因用）、通知，然後重開管理程式（Running=1 → 重開後自動接續）。
+; 30 分鐘內最多重開一次，避免一直重開。
+global brFightBeat := 0
+global BR_STALL_MS := 360000
+BrStallWatch() {
+    global BR_STATE, brFightBeat, BR_STALL_MS, INI, emergencyStop, brStop
+    if BR_STATE != "fighting" || !brFightBeat || emergencyStop || brStop
+        return
+    idle := A_TickCount - brFightBeat
+    if idle < BR_STALL_MS
+        return
+    last := BrIni("StallReloadUTC", ""), ago := 999999
+    try ago := DateDiff(A_NowUTC, last, "Seconds")
+    flags := BrStallFlags()
+    if last != "" && ago >= 0 && ago < 1800 {
+        if Mod(idle // 1000, 600) < 30
+            EventLog("GLOBAL", "BR_STALL", "打王流程 " idle // 60000 " 分鐘沒動，30 分鐘內已經重開過，這次不重開｜" flags)
+        return
+    }
+    EventLog("GLOBAL", "BR_STALL", "打王流程 " idle // 60000 " 分鐘沒動（停在：" BR_TEXT_SAFE() "），重開管理程式接續｜" flags)
+    try BrStallDump(idle, flags)
+    try SendDiscordMessage("⚠️ HIHIYONG 冒險小隊打王：流程 " idle // 60000 " 分鐘沒動，自動重開管理程式接續")
+    IniWrite A_NowUTC, INI, "BossRaid", "StallReloadUTC"
+    IniWrite "1", INI, "BossRaid", "ResumeOnStart"
+    Reload
+}
+BR_TEXT_SAFE() {
+    global BR_TEXT
+    try return BR_TEXT
+    return ""
+}
+; 當下各功能的忙碌旗標（卡住時看是誰佔著）
+BrStallFlags() {
+    out := ""
+    for nm in ["foregroundOwner", "apBusy", "mboxBusy", "bcBusy", "dailyRunning", "processingQueue", "activeRecoveryHwnd", "fastLoginCritical", "abortRequested"] {
+        v := "?"
+        try v := %nm%
+        if IsObject(v)
+            v := "(物件)"
+        out .= (out = "" ? "" : " ") nm "=" v
+    }
+    return out
+}
+; 最近執行的程式行（ListLines）存檔：從主視窗的 ListLines 畫面讀出來，讀完把主視窗藏回去
+BrStallDump(idle, flags) {
+    global BR_TEXT
+    txt := ""
+    dhw := A_DetectHiddenWindows
+    DetectHiddenWindows true
+    try {
+        ListLines
+        Sleep 300
+        txt := ControlGetText("Edit1", "ahk_id " A_ScriptHwnd)
+    }
+    try WinHide "ahk_id " A_ScriptHwnd
+    DetectHiddenWindows dhw
+    if StrLen(txt) > 60000
+        txt := SubStr(txt, -60000)
+    FileAppend "時間 " FormatTime(, "yyyy-MM-dd HH:mm:ss") "`r`n打王狀態 " BR_TEXT "｜" idle // 1000 " 秒沒跑到 BrFightTick`r`n" flags "`r`n`r`n" txt
+        , A_ScriptDir "\Logs\BR_STALL_" FormatTime(, "yyyyMMdd_HHmmss") ".txt", "UTF-8"
+}
+SetTimer BrStallWatch, 30000
 ; ---- 記住瞄準高度：游標放在王的血條上停 2 秒，算出血條離地多高（記在這隻王的名字下）----
 BossRaidLearnAim() {
     global brLearnSince
