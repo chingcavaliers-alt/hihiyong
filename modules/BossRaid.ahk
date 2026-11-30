@@ -888,6 +888,20 @@ BrFightTick() {
         BrPause(pw)
         return
     }
+    ; v1.3.90.201：打王中每 30 秒比一次分身，連續 2 次不一樣（其他路徑重登回來進錯分身）→ 全部離開重進
+    static splitAt := 0, splitN := 0
+    if A_TickCount - splitAt >= 30000 {
+        splitAt := A_TickCount
+        split := BrInstanceSplit(brEntered)
+        splitN := split = "" ? 0 : splitN + 1
+        if splitN >= 2 {
+            splitN := 0
+            SetTimer BrFightTick, 0
+            EventLog("GLOBAL", "BR_INSTANCE", "打王中發現被分到不同的王地圖分身：" split "｜全部離開，組好隊再重進")
+            BrFinish("打王中分到不同的王地圖分身")
+            return
+        }
+    }
     top := BrTop()
     if BrMap(top.pid) != BR_MAP_BOSS {   ; 置頂角色不在王的地圖（死了回城 / 斷線）：換一隻還在裡面的看
         for p in brEntered
@@ -1274,6 +1288,26 @@ BrPauseTick() {
     BrSetState("entering", "回王的地圖接著打")
     SetTimer BrResumeFight, -10
 }
+; v1.3.90.201：在王地圖裡的角色，完整地圖代碼（201-分身編號）不一樣 → 回傳「代碼：角色…｜…」，都一樣（或讀不到）回傳 ""。
+; BrMap 只看主編號 201，看不出分身。11/30 15:02 另一台嗨朵拉、欸等等斷線重登後進到 201-73，欸等、小白貓還在 201-72，
+; 兩邊各打各的王，那輪 2 隻打要 2 倍多時間
+BrInstanceSplit(list) {
+    global BR_MAP_BOSS
+    ids := Map()
+    for q in list {
+        id := ""
+        try id := ReadGameMapId(q.pid)
+        if id = "" || BrMap(q.pid) != BR_MAP_BOSS
+            continue
+        ids[id] := (ids.Has(id) ? ids[id] "、" : "") q.name
+    }
+    if ids.Count <= 1
+        return ""
+    txt := ""
+    for id, who in ids
+        txt .= (txt = "" ? "" : "｜") id "：" who
+    return txt
+}
 ; 不在王地圖的角色重新進場（在裡面的走回站位），然後重新卡右鍵
 BrResumeFight() {
     global brEntered, foregroundOwner, apBusy, apRunStart, apLastOwn, brRelockAt, brStop, brLastBossAt
@@ -1337,6 +1371,13 @@ BrResumeFight() {
         return
     }
     brEntered := ok
+    split := BrInstanceSplit(ok)
+    if split != "" {   ; v1.3.90.201：重新登入回來的進到新分身、留在裡面的還在舊分身 → 全部離開，組好隊再重進
+        EventLog("GLOBAL", "BR_INSTANCE", "暫停回來後被分到不同的王地圖分身：" split "｜全部離開，組好隊再重進")
+        BrSetState("fighting", "")
+        BrFinish("暫停回來後分到不同的王地圖分身")
+        return
+    }
     brRelockAt := 1, brLastBossAt := A_TickCount   ; 看到王就馬上重新卡右鍵
     BrSetState("fighting", "接著打（暫停後回來）")
     SetTimer BrFightTick, 500
