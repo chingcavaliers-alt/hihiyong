@@ -943,7 +943,10 @@ BrFightTick() {
                     if c.HasOwnProp("fixAt") && A_TickCount - c.fixAt < 25000
                         continue
                     c.fixAt := A_TickCount
-                    BrCastFix(sp, b)
+                    if BrCastFix(sp, b) = "relog" {   ; 送去重新登入了：暫停，登入完再接著打
+                        BrPause("有角色在重新登入")
+                        return
+                    }
                     fixed += 1
                     if brStop
                         break
@@ -1497,6 +1500,16 @@ BrCastFix(p, b) {
     n := IsObject(c) && c.HasOwnProp("fixN") ? c.fixN : 0
     if IsObject(c)
         c.fixN := n + 1
+    ; v1.3.90.206：換點也重卡 2 次（約 1 分半）都沒施法 → 這隻重新登入。11/30 18:18 另一台欸等、嗨朵拉進場後完全沒施法
+    ; （人物狀態 actState=5，正常的是 1），八個高度和換點都救不回來，前兩隻王各拖了快 1 分鐘
+    if n >= 3 {
+        st := BrCharStateText(p)
+        EventLog(p.name, "BR_CAST_DEAD", "重卡 " n " 次、換點也都沒施法（" st "）｜重新登入")
+        if BrRelogStuck([p.name], "冒險小隊打王：重卡 " n " 次都沒施法")
+            return "relog"
+        if IsObject(c)
+            c.fixN := 1   ; 沒開自動恢復：回到換點重卡，不要每次都記
+    }
     if n >= 1 {   ; v1.3.90.199：同一隻王已經重卡過還是沒施法 → 換別的高度 / 左右偏一點試（不記住，下次還是先用記住的高度）
         BrCastFixAlt(p, b, n)
         return
@@ -1537,7 +1550,18 @@ BrCastFixAlt(p, b, n) {
         }
         tried .= (tried = "" ? "" : "、") tag
     }
-    EventLog(p.name, "BR_CAST_RELOCK", "第 " (n + 1) " 次重卡：換了 3 個點還是沒施法（" tried "）")
+    EventLog(p.name, "BR_CAST_RELOCK", "第 " (n + 1) " 次重卡：換了 3 個點還是沒施法（" tried "）｜" BrCharStateText(p))
+}
+BrCharStateText(p) {
+    me := 0
+    try me := MiningCharState(p.pid)
+    if !IsObject(me)
+        return "人物狀態讀不到"
+    t := "action=" (me.HasOwnProp("action") ? me.action : "?")
+    try t .= " actState=" Format("0x{:X}", me.actState)
+    try t .= " 右鍵技能=" me.runSkill
+    try t .= " 技能欄=F" (me.skillBar + 1)
+    return t
 }
 ; 和 BrAimChar 一樣（共用最前面那隻視窗算的位置），但指定高度、左右偏移
 BrAimCharH(p, h, dx := 0) {
@@ -1561,7 +1585,7 @@ BrCastReport(bossName) {
         txt .= (txt = "" ? "" : "｜") nm " " (c.n ? Round(c.cast * 100 / c.n) "%" : "?")
     EventLog("GLOBAL", "BR_CAST_RATE", (bossName != "" ? bossName "：" : "") "施法中比例（每 0.5 秒看一次人物動作）｜" txt)
     for nm, c in brCast
-        c.n := 0, c.cast := 0, c.fixN := 0
+        c.n := 0, c.cast := 0   ; fixN 不在換王時歸零（v1.3.90.206：18:18 前兩隻王各約 1 分鐘就換，次數一直累積不到）
 }
 ; v1.3.90.183：傳送卡右鍵都沒反應 = 假在線：這一輪參加的角色全部關掉遊戲重新登入（有開「假在線自動恢復」的），
 ; 重新登入完、隊伍組好再自動接下一輪（BrLoopStart 會等重新登入 / 組隊）

@@ -8,7 +8,7 @@ SetKeyDelay 60, 60
 SetMouseDelay 60
 CoordMode "Mouse", "Screen"
 
-global APP_VERSION := "v1.3.90.205"
+global APP_VERSION := "v1.3.90.206"
 global APP_TITLE := "HIHIYONG 多帳號管理器 " APP_VERSION " Game Data"
 ; 遊戲視窗標題：11/15 官方新版從「HIHIYong2.0」改成「HIHIYong」。WinGetList(GAME_TITLE) 用部分比對，兩種都抓得到；逐一比對標題用 IsGameTitle
 global GAME_TITLE := "HIHIYong"
@@ -948,7 +948,7 @@ RefreshGames(*) {
     global GameList,gameRows,GAME_TITLE,profiles,LV
     GameList.Delete(), gameRows:=[]
     for hwnd in WinGetList("ahk_exe game.exe") {
-        ; v1.3.90.205：列舉完視窗剛好關掉時 WinGetTitle 會丟錯（11/30 12:25 另一台重開時跳錯誤視窗，後面的計時器全沒設定）→ 略過這個視窗
+        ; v1.3.90.206：列舉完視窗剛好關掉時 WinGetTitle 會丟錯（11/30 12:25 另一台重開時跳錯誤視窗，後面的計時器全沒設定）→ 略過這個視窗
         try {
             if !IsGameTitle(WinGetTitle("ahk_id " hwnd))
                 continue
