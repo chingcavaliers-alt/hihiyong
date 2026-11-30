@@ -1578,6 +1578,25 @@ BrFakeOnline(chars) {
     if BrIni("Loop", "0") = "1"
         SetTimer BrLoopStart, -60000
 }
+; v1.3.90.202：離不開王地圖的角色走重新登入（和假在線同一條路，有開「假在線自動恢復」的才會做）；回傳送出重新登入的隻數
+BrRelogStuck(names) {
+    global profiles
+    fn := "SoftDisconnectConfirmed", n := 0
+    for i, q in profiles
+        for nm in names
+            if q.name = nm && q.HasOwnProp("softAutoRecover") && q.softAutoRecover {
+                q.memSoftAlerted := 1
+                try {
+                    %fn%(i, q, "冒險小隊打王：離不開王的地圖")
+                    n += 1
+                }
+            }
+    if n {
+        EventLog("GLOBAL", "BR_LEAVE_RELOG", "離不開王的地圖，重新登入：" BcJoin(names))
+        try SendDiscordMessage("🔌 HIHIYONG 冒險小隊打王：" BcJoin(names) " 離不開王的地圖，重新登入，登入完、組好隊後自動接下一輪")
+    }
+    return n
+}
 ; 一輪結束：要不要接下一輪。回傳給人看的說明（不接回傳空字串）
 BrLoopNext(why, failedN) {
     global brStop, brLoopN, brNoBossN
@@ -1866,13 +1885,18 @@ BrFinish(why) {
         EventLog("GLOBAL", "BR_LOOT_CHECK", "離開後每隻背包的" BR_LOOT_ITEM "：" lootAfter "（撿之前：" lootBefore "）")
     }
     msg := why "｜打了 " brSeen.Length " 隻" (left.Length ? "｜回學院廣場：" BcJoin(left) : "") (failed.Length ? "｜沒離開：" BcJoin(failed) : "")
-    nextMsg := BrLoopNext(why, failed.Length)
+    ; v1.3.90.202：沒離開的角色重新登入（回到學院廣場），循環照樣接下一輪（BrLoopStart 會等重新登入、組隊）。
+    ; 11/30 15:20 另一台舊分身兩隻走到出口都沒有確認框、點地面也不會動，「有角色沒離開地圖，不接下一輪」整個停住
+    relog := failed.Length && !brStop && why != "已停止" ? BrRelogStuck(failed) : 0
+    if relog
+        msg .= "｜沒離開的重新登入：" BcJoin(failed)
+    nextMsg := BrLoopNext(why, relog ? 0 : failed.Length)
     if nextMsg != ""
         msg .= "｜" nextMsg
     else
         try IniWrite "0", INI, "BossRaid", "Running"   ; 不接下一輪了：重開管理程式也不自動接續
     try brRound.leaveMs := A_TickCount - brRound.leaveT0
-    if !failed.Length
+    if !failed.Length || relog
         IniWrite A_NowUTC, INI, "BossRaid", "LastLeaveUTC"
     stats := BrRoundSave(why)
     BrSetState("idle", msg)
@@ -1950,7 +1974,10 @@ BrLeaveCore(p) {
             EventLog(p.name, "BR_LEAVE", "已回學院廣場")
             return
         }
-        DhMoveTo(p, BR_EXIT.x, BR_EXIT.z, 4)   ; 確認框沒出來：再走近出發點一次
+        ; 確認框沒出來：再走近出發點一次。v1.3.90.202：已經站在出發點上走近不會動（11/30 15:20 另一台欸等「點了 0 次」，3 次都沒重新踩進去）
+        ; → 先走開 12 再走回來，重新觸發確認框
+        try DhMoveTo(p, BR_EXIT.x + 2, BR_EXIT.z + 12, 3)   ; 往站位的方向（進場走過的路）
+        DhMoveTo(p, BR_EXIT.x, BR_EXIT.z, 4)
         ApWait(() => (ApGuardAny(), false), 1500)
     }
     throw Error("走回出發點點了 3 次確認，還在王的地圖裡")
