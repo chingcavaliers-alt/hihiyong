@@ -1098,7 +1098,34 @@ ApCursorOn(p, px, py) {
             return hw && DllCall("GetAncestor", "Ptr", hw, "UInt", 2, "Ptr") = p.hwnd
         }
     }
+    ; v1.3.90.211：12/01 22:47 另一台欸等離開王地圖連 3 次「游標下面不是欸等」→ 離開失敗、重新登入（00:46 嗨朵拉也一次）：
+    ; 四個打王視窗疊在一起，叫到前面了但 Z 順序沒跟上，還被剛操作完的另一隻蓋著（和 v1.3.90.210 卡右鍵同一個情況）
+    ; → 被另一個遊戲視窗蓋住時，先設成最上層再取消把它拉上來，再看一次
+    if root {
+        who := ApCoverName(root)
+        if InStr(who, "遊戲視窗 ") = 1 {
+            DllCall("SetWindowPos", "Ptr", p.hwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)   ; HWND_TOPMOST
+            DllCall("SetWindowPos", "Ptr", p.hwnd, "Ptr", -2, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)   ; HWND_NOTOPMOST
+            Sleep 200
+            hw := DllCall("WindowFromPoint", "Int64", (cy << 32) | (cx & 0xFFFFFFFF), "Ptr")
+            ok := hw && DllCall("GetAncestor", "Ptr", hw, "UInt", 2, "Ptr") = p.hwnd
+            EventLog(p.name, "AP_COVERED", "游標下面被別的視窗蓋住，拉到最上層再看一次：" (ok ? "好了" : "還是蓋住") "｜蓋住的是：" who)
+            return ok
+        }
+        EventLog(p.name, "AP_COVERED", "游標下面被別的視窗蓋住｜蓋住的是：" who)
+    }
     return false
+}
+; 蓋住的視窗是誰（不記標題）：別的角色的遊戲視窗回傳「遊戲視窗 角色名」，其他回傳程式名 / 視窗類別
+ApCoverName(hw) {
+    global profiles
+    for q in profiles
+        if q.hwnd = hw
+            return "遊戲視窗 " q.name
+    t := ""
+    try t := WinGetProcessName("ahk_id " hw)
+    try t .= "／" WinGetClass("ahk_id " hw)
+    return t != "" ? t : "hwnd " hw
 }
 
 ApOwnWindow(hwnd) {
