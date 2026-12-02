@@ -20,6 +20,7 @@ from pathlib import Path
 TOOL_VERSION = 31          # 要和參考 INI / 管理器 GAME_OFFSETS_TOOL_VERSION 相同
 SEARCH_GAEA = 0x300000     # 找 GLGaeaClient 時，相對參考位置最多平移多遠
 SEARCH_NEAR = 0x6000       # 其他全域物件相對 Gaea 平移量的搜尋範圍
+SEARCH_WIDE = 0x80000      # 附近找不到時放寬的範圍
 SEARCH_VFT = 0x100000      # 虛擬函式表平移量上限
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -434,6 +435,8 @@ def derive_one(g, ref):
             d = f.nearest(key, f.v_friend_named, dg)
         if d is None:
             d = f.nearest(key, validator, dg)
+        if d is None:   # 12/02 6B0F929F 版：道具表和 Gaea 的平移量差了 0xE070（超過 SEARCH_NEAR）→ 放寬範圍再找一次，一樣要驗證通過
+            d = f.nearest(key, validator, dg, SEARCH_WIDE)
         if d is None:
             raise Derive(f"對不上 {key}")
         deltas[key] = d
@@ -767,6 +770,8 @@ def main():
                 values = compose(ref, deltas, vdelta, build)
                 gaea = g.base + int(ref["GaeaInstanceRva"], 16) + deltas["GaeaInstanceRva"]
                 ref_exe = args.ref_exe or (args.db.parent / "game_ref" / f"{ref['Build']}.exe")
+                for k in ("FieldNote", "FieldError"):   # 參考版本自己的比對說明不能沿用到新版（12/02 比對成功仍留著「沒有 game_ref」）
+                    values.pop(k, None)
                 try:
                     values, note = fix_fields(g, gaea, ref, values, ref_exe, args.exe)
                 except Exception as exc:     # 比對失敗不擋全域位置的結果（欄位沿用參考版本，和以前一樣）

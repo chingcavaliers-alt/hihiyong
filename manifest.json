@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.211",
+    "version":  "v1.3.90.212",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "1c74067f9243edca14b02a832351384dff42c48233bff876831f4d4f984a79b8"
+                      "sha256":  "58f84006b8c629b7baaf3fe4335e62caf8c8bb76a427c82f0dfc3f5769d2b9e4"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "8224fc3ffdd0b47f26c2ed30e6ea383c905047a9533691960cd67ca7885e33a8"
+                      "sha256":  "f8a4dc50705b15888f4a924f962a33e6a34ff9855dad771d3e52216edca602a0"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -394,6 +394,10 @@
                       "sha256":  "767b1970dc4527a3a380be74d6fa3b2fe5db5a9c2939ab2bdae2536be97332c3"
                   },
                   {
+                      "path":  "offsets_db\\6B0F929F-2238000.ini",
+                      "sha256":  "15b3828051108429ef437663e4e53f9527ebd5c6d23a6f74c4abfdb7d2e7ff33"
+                  },
+                  {
                       "path":  "README_v1.3.13.0.txt",
                       "sha256":  "c73bda8e35485f805d96ae0ab390d7c1e9707a1e8f36499a509c9e5076a44893"
                   },
@@ -435,7 +439,7 @@
                   },
                   {
                       "path":  "tools\\derive_game_offsets.py",
-                      "sha256":  "40423265b667bba13d21538754155113e4610b69b18900fa0ba64fb6fcfc2636"
+                      "sha256":  "d814e53cf859d1c52ce507e699d94b5bd1965133126b4885b9f6f47e4f58a58f"
                   },
                   {
                       "path":  "tools\\droprates\\__pycache__\\droprates.cpython-312.pyc",
@@ -603,7 +607,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "117846042c4d7501237cc9d7dfcc4b7eda23b03d17184294ce34e46aaff5ed50"
+                      "sha256":  "d04d772549cc6e634e4d1cae6a6a2cf6ce8721252ddb24e9e2bca30516c6ed20"
                   },
                   {
                       "path":  "登入測試.bat",
