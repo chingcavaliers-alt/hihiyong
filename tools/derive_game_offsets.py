@@ -460,10 +460,11 @@ def derive_one(g, ref):
     # 快捷鍵：有固定的 6 個掃描碼
     if "QuickKeysRva" in ref:
         d = f.nearest("QuickKeysRva", f.v_quick_strict, dg)
-        if d is None:   # 完整開頭對不上：先退到「開頭前 4 項」，再退到「前面緊接著 (2, 3)」，再不行才退回只看掃描碼
-            d = f.nearest("QuickKeysRva", f.v_quick_head, dg)
-        if d is None:
-            d = f.nearest("QuickKeysRva", f.v_quick_shape, dg)
+        if d is None:   # 完整開頭對不上：「開頭前 4 項」和「只看形狀」一起找、取平移量最接近 Gaea 的，再不行退到「前面緊接著 (2, 3)」、只看掃描碼
+            # 12/05 6B12B2FC 版另一台：真正的位置只過得了「形狀」，「開頭前 4 項」先誤中差 0x130 的另一張表就採用了 →
+            # 叫雇傭兵從 Q 變成按 3、寵物從 A 變成按 6（這台推算的平移量和 Gaea 完全一樣）
+            hits = [x for x in (f.nearest("QuickKeysRva", v, dg) for v in (f.v_quick_head, f.v_quick_shape)) if x is not None]
+            d = min(hits, key=lambda x: abs(x - dg)) if hits else None
         if d is None:
             d = f.nearest("QuickKeysRva", f.v_quick_tail, dg)
         if d is None:
