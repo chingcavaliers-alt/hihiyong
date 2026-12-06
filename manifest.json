@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.213",
+    "version":  "v1.3.90.214",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "92d21db362a57202cc301c5e02ec6ea44132a0b78dd48c9bd2e8db12d7cecdc3"
+                      "sha256":  "cd4337eab21ad918520b6f7107cdd7fe2bef3920a467f9124cca3f24c2c3e535"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "aeb1481c7e981bb70070196300f3b51a54cbfece7e7a99d2b579870633c34621"
+                      "sha256":  "9021e34d9579b16189f5126ea777c4b0bd66de6adf967d309bd9a359696d5d73"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -171,7 +171,7 @@
                   },
                   {
                       "path":  "modules\\DailyHunt.ahk",
-                      "sha256":  "1dba6173562f41948c2f309f8ccc16ecd5d33fa8f0b46ffac40473b8f3604257"
+                      "sha256":  "6e34dc8a5800b3d78a12de6eec4c1ac9c5ee78f93205679134083fdfa83f9bab"
                   },
                   {
                       "path":  "modules\\DailyHuntSchedule.ahk",
@@ -611,7 +611,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "f42c5aa98a4dd5937da9d438cbc578625e6a61d567c2658af870e50918dea639"
+                      "sha256":  "059a33ec71bc0eaed254976961c525e0b3422dde50a7092be45f1fea2761dd55"
                   },
                   {
                       "path":  "登入測試.bat",

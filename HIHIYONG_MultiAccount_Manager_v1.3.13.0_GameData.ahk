@@ -8,7 +8,7 @@ SetKeyDelay 60, 60
 SetMouseDelay 60
 CoordMode "Mouse", "Screen"
 
-global APP_VERSION := "v1.3.90.213"
+global APP_VERSION := "v1.3.90.214"
 global APP_TITLE := "HIHIYONG 多帳號管理器 " APP_VERSION " Game Data"
 ; 遊戲視窗標題：11/15 官方新版從「HIHIYong2.0」改成「HIHIYong」。WinGetList(GAME_TITLE) 用部分比對，兩種都抓得到；逐一比對標題用 IsGameTitle
 global GAME_TITLE := "HIHIYong"
@@ -1884,6 +1884,7 @@ ResetMemoryHPState(p) {
     p.memHpPlausibleStreak:=0
     p.memHpUnarmedSince:=A_TickCount
     p.memHpSuspectLogged:=0
+    p.memHpZeroSince:=0
     if !p.HasOwnProp("memHpOffset")
         p.memHpOffset:=MEMORY_HP_RUNTIME_OFFSET
     if !p.HasOwnProp("memHpCalibrating")
@@ -2153,6 +2154,18 @@ UpdateLearnedMaxHP(p,hp) {
     }
 }
 
+; 角色動作是不是倒地 / 死亡：1 = 是、0 = 不是、-1 = 讀不到。
+CharDeadAction(pid) {
+    global GLAT_FALLING,GLAT_DIE
+    if !GameOffsetsReady(pid) || !GameOffset("CharActionOffset")
+        return -1
+    charBase:=GameCharBase(pid)
+    if !charBase
+        return -1
+    act:=GameReadNum(GameProcHandle(pid),charBase+GameOffset("CharActionOffset"),"UInt")
+    return act="" ? -1 : (act=GLAT_FALLING || act=GLAT_DIE) ? 1 : 0
+}
+
 ; 角色是不是正在採集（讀不到回傳 false）。
 MiningIsGathering(pid) {
     global GLAT_GATHERING
@@ -2241,11 +2254,28 @@ MemoryHPMonitorTick() {
             } else {
                 p.memHpPlausibleStreak:=0
             }
+            ; v1.3.90.214: 位置已驗證時，HP 一直是 0 就是角色本身死了（12/06 05:36 欸等假在線期間死亡、重新登入後
+            ; 停在「您要重新復活嗎?」，以前只記 HP_ZERO_AT_START、不啟用死亡判定，就不會自動復活，躺到有人手動處理）。
+            ; 連續 MEMORY_HP_SUSPECT_MS 都讀到 0 → 直接啟用死亡判定，照一般死亡流程（死亡事件 → 卡復活自動點復活）。
+            if hp=0 {
+                if !p.HasOwnProp("memHpZeroSince") || !p.memHpZeroSince
+                    p.memHpZeroSince:=A_TickCount
+            } else {
+                p.memHpZeroSince:=0
+            }
+            if !p.memHpArmed && !p.memHpSuspectLogged && hp=0 && GameOffsetsReady(p.pid)
+                && A_TickCount-p.memHpZeroSince>=MEMORY_HP_SUSPECT_MS && CharDeadAction(p.pid)!=0 {
+                p.memHpSuspectLogged:=1
+                p.memHpArmed:=1
+                p.memHpMin:=0,p.memHpMax:=0
+                p.memHp:=0
+                EventLog(p.name,"HP_ZERO_AT_START","HP 持續為 0 已 " Floor(MEMORY_HP_SUSPECT_MS/1000) " 秒｜角色是死亡狀態，啟用死亡判定（會照一般流程自動復活）")
+            }
             if !p.memHpArmed {
                 if !p.memHpSuspectLogged && A_TickCount-p.memHpUnarmedSince>=MEMORY_HP_SUSPECT_MS && GameOffsetsReady(p.pid) {
                     ; v1.3.13.0: Game.pdb 位置已驗證（vftable 相符），HP 持續為 0 代表角色本身是死亡狀態，不是位址失效。
                     p.memHpSuspectLogged:=1
-                    EventLog(p.name,"HP_ZERO_AT_START","Game.pdb 模式 HP 持續為 0｜角色可能處於死亡狀態，復活後自動啟用死亡判定")
+                    EventLog(p.name,"HP_UNARMED","位置已驗證，但 " Floor(MEMORY_HP_SUSPECT_MS/1000) " 秒內沒有連續讀到合理 HP（最後 HP=" hp "）｜先不啟用死亡判定")
                 } else if !p.memHpSuspectLogged && A_TickCount-p.memHpUnarmedSince>=MEMORY_HP_SUSPECT_MS {
                     p.memHpSuspectLogged:=1
                     if !p.memHpStale {

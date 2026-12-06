@@ -1352,11 +1352,25 @@ DhActTestWalk(p, g) {
 }
 
 ; 全部做完：關自動打怪、用起點傳送卡回起點（復活點）、通報 Discord；這個角色之後不再動作（隔天 00:00 任務換了才重來）。
+; 結束時的說明：有圖因為連續失敗被略過（沒有真的打），不能說「全部完成」（12/06 欸等每張都點不開護士，
+; 一隻怪都沒打，通知卻寫「指定任務全部完成」）
+DhDoneText(st) {
+    if !st.HasOwnProp("skip") || !st.skip.Count
+        return "指定任務全部完成"
+    names := ""
+    try for r in st.tasks.rows
+        for g in r.goals
+            if st.skip.Has(g.map) && !InStr("、" names "、", "、" g.name "、")
+                names .= (names = "" ? "" : "、") g.name
+    return "⚠ 指定任務沒有全部完成：" st.skip.Count " 張連續失敗被略過、沒有打（" (names = "" ? "見日誌 DH_ERROR" : names) "）"
+}
+
 ; 有設定「完成後去掛機」：不停在起點，改搭公車到那張圖、走到記下的座標開自動打怪（失敗就留在原地並通知，不重試，避免一直來回）。
 DhActFinish(p) {
     global DH_NPC_NAME, DH_AFTER_ON, INI
     st := DhSt(p)
     finT0 := A_TickCount
+    doneTxt := DhDoneText(st)
     ; v1.3.90.164：這隻有參加自動進場打王、打王也開著（打王中 / 自動接下一輪）：不去掛機點、不回起點，留在原地等下一輪打王帶走
     ; （11/25 10:29 欸等打完每日討伐跑去重力迴廊掛機，你以為它不回去打冒險小隊王）
     raidNext := false
@@ -1369,9 +1383,9 @@ DhActFinish(p) {
     if raidNext {
         st.done := true
         try DhEnsureAutoHuntOff(p)
-        st.text := "✅ 指定任務全部完成，等下一輪冒險小隊打王帶走"
+        st.text := "✅ " doneTxt "，等下一輪冒險小隊打王帶走"
         EventLog(p.name, "DH_AFTER", "全部完成，有參加自動進場打王：不去掛機點，等下一輪打王帶走")
-        DhNotify("🎉 每日討伐｜" p.name "｜指定任務全部完成，接著回去打冒險小隊 Boss（下一輪自動帶走）")
+        DhNotify("🎉 每日討伐｜" p.name "｜" doneTxt "，接著回去打冒險小隊 Boss（下一輪自動帶走）")
         DhSetFinishedDay(p, st.lastDay)
         try DhStatFinish(p, A_TickCount - finT0)
         try DhSchedFinish(p)
@@ -1382,17 +1396,17 @@ DhActFinish(p) {
         st.done := true   ; 任務已經打完：去掛機途中出錯也不再回頭跑任務
         try {
             DhGoAfter(p, after)
-            st.text := "✅ 指定任務全部完成，已回到「" after.name "」掛機"
-            DhNotify("🎉 每日討伐｜" p.name "｜指定任務全部完成，已回到「" after.name "」" DhAfterSpotText() " 開自動打怪掛機")
-            AddRecentEvent("🎯 " p.name "：指定任務全部完成，已回到 " after.name " 掛機")
+            st.text := "✅ " doneTxt "，已回到「" after.name "」掛機"
+            DhNotify("🎉 每日討伐｜" p.name "｜" doneTxt "，已回到「" after.name "」" DhAfterSpotText() " 開自動打怪掛機")
+            AddRecentEvent("🎯 " p.name "：" doneTxt "，已回到 " after.name " 掛機")
         } catch as e {
             if e.Extra = "stop" {   ; 被叫停（你在操作 / 死亡）：下一輪再去掛機
                 st.done := false
                 throw e
             }
-            st.text := "✅ 指定任務全部完成｜⚠ 回「" after.name "」掛機失敗：" e.Message
+            st.text := "✅ " doneTxt "｜⚠ 回「" after.name "」掛機失敗：" e.Message
             EventLog(p.name, "DH_AFTER_FAIL", after.name "｜" e.Message)
-            DhNotify("⚠ 每日討伐｜" p.name "｜指定任務全部完成，但回「" after.name "」掛機失敗：" e.Message "（人物留在原地，請手動處理）")
+            DhNotify("⚠ 每日討伐｜" p.name "｜" doneTxt "，但回「" after.name "」掛機失敗：" e.Message "（人物留在原地，請手動處理）")
         }
         DhSetFinishedDay(p, st.lastDay)
         try DhStatFinish(p, A_TickCount - finT0)
@@ -1406,13 +1420,13 @@ DhActFinish(p) {
         DhReturnStart(p)
     st.done := true
     DhSetFinishedDay(p, st.lastDay)
-    st.text := "✅ 指定任務全部完成，已回起點"
-    DhNotify("🎉 每日討伐｜" p.name "｜指定任務全部完成，已用起點傳送卡回到復活點")
+    st.text := "✅ " doneTxt "，已回起點"
+    DhNotify("🎉 每日討伐｜" p.name "｜" doneTxt "，已用起點傳送卡回到復活點")
     if DH_AFTER_ON {   ; 開了「完成後去掛機」但沒有記錄位置（或那張圖不在公車清單）：只在按開關時提醒過一次，這裡再講清楚
         EventLog(p.name, "DH_AFTER_NOSPOT", "有開「全部完成後去掛機」，但還沒記錄掛機位置（或那張圖不在公車清單裡）｜已照舊回起點，人物沒有在打怪")
         DhNotify("⚠ 每日討伐｜" p.name "｜有開「全部完成後去掛機」，但還沒記錄掛機位置，所以留在起點、沒有在打怪；請把角色帶回怪區，並在「每日討伐」頁面按「記錄現在位置」")
     }
-    AddRecentEvent("🎯 " p.name "：指定任務全部完成，已回起點")
+    AddRecentEvent("🎯 " p.name "：" doneTxt "，已回起點")
     try DhStatFinish(p, A_TickCount - finT0)   ; 每張圖花的時間 + 總時長
     try DhSchedFinish(p)                       ; 定時啟動的：跑完自動停止
 }
@@ -1469,6 +1483,11 @@ DhActTravelCore(p, g) {
     DhSoft(p, "鏡頭拉遠", () => DhCameraZoomOut(p))   ; 每次回來視角都不一樣：先拉到最遠
     for h in [10, 16, 5] {
         DhEnsureAutoHuntOff(p)
+        ; 上一下沒開：可能被遊戲裡的視窗蓋住（12/06 欸等「每日任務」視窗開著，9 張圖都點到視窗上）→ 按一次 Esc 關掉最上層的視窗再點
+        if A_Index > 1 && ReadGameUiOpen(pid, "Dialogue") != 1 {
+            ApKey(p, "Escape")
+            ApWait(() => (ApGuardAny(), false), 400)
+        }
         if A_Index = 2   ; 第一下沒開：可能離太遠 / 被別人擋住。用大地圖走到她身邊（約 90 單位）再點
             DhSoft(p, "走到「" DH_NPC_NAME "」身邊", () => DhApproachNpc(p, DH_NPC_NAME, 40, 18, 20))
         else if A_Index = 3   ; 還不行：轉鏡頭換個角度
