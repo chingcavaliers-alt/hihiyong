@@ -317,6 +317,10 @@ DailyHuntSet(rawValue) {
         for p in profiles
             if p.HasOwnProp("dh")
                 p.DeleteProp("dh")
+        ; v1.3.90.216：你自己按啟動 = 要重跑：今天「已收尾」的紀錄也清掉（12/06 欸等 9 張圖都點不開護士被略過，
+        ; 卻記成今天收尾過，有參加打王的角色之後按啟動只會說「今天已完成」）
+        for n, _ in DH_CHARS
+            try IniDelete INI, "DailyHunt", "FinishedDay_" n
     }
     AddRecentEvent("🎯 每日討伐：" (DH_RUNNING ? "▶ 啟動" : "■ 停止") (DH_TEST ? "（測試流程）" : "") "｜角色 " (names = "" ? "（沒勾選）" : StrReplace(names, "|", "、")) "｜勾選 " DH_MAPS_ON.Count " 張圖")
 }

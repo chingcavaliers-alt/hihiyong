@@ -8,7 +8,7 @@ SetKeyDelay 60, 60
 SetMouseDelay 60
 CoordMode "Mouse", "Screen"
 
-global APP_VERSION := "v1.3.90.215"
+global APP_VERSION := "v1.3.90.216"
 global APP_TITLE := "HIHIYONG 多帳號管理器 " APP_VERSION " Game Data"
 ; 遊戲視窗標題：11/15 官方新版從「HIHIYong2.0」改成「HIHIYong」。WinGetList(GAME_TITLE) 用部分比對，兩種都抓得到；逐一比對標題用 IsGameTitle
 global GAME_TITLE := "HIHIYong"
@@ -2255,7 +2255,7 @@ MemoryHPMonitorTick() {
             } else {
                 p.memHpPlausibleStreak:=0
             }
-            ; v1.3.90.215: 位置已驗證時，HP 一直是 0 就是角色本身死了（12/06 05:36 欸等假在線期間死亡、重新登入後
+            ; v1.3.90.216: 位置已驗證時，HP 一直是 0 就是角色本身死了（12/06 05:36 欸等假在線期間死亡、重新登入後
             ; 停在「您要重新復活嗎?」，以前只記 HP_ZERO_AT_START、不啟用死亡判定，就不會自動復活，躺到有人手動處理）。
             ; 連續 MEMORY_HP_SUSPECT_MS 都讀到 0 → 直接啟用死亡判定，照一般死亡流程（死亡事件 → 卡復活自動點復活）。
             if hp=0 {
@@ -2493,7 +2493,7 @@ EvaluateMultiWindowFakeOnline() {
         ; 「門檻降低」時要的較強證據：自動攻擊開著，而且血量 / 金幣 / 經驗 / 背包 3 分鐘都沒變
         if staticMs>=180000 && p.HasOwnProp("autoAtk") && p.autoAtk=1
             strong+=1
-        ; v1.3.90.215：只有一隻卡住時永遠湊不到票（12/06 另一台小白貓 05:35 起在機械區_2區自動攻擊開著，
+        ; v1.3.90.216：只有一隻卡住時永遠湊不到票（12/06 另一台小白貓 05:35 起在機械區_2區自動攻擊開著，
         ; 金幣 / 經驗 / 背包 4 小時 15 分都沒變，伺服器時間卻照走，一直「等待其他角色確認 1 / 3」）。
         ; 自動攻擊開著、不在安全區，血量 / 金幣 / 經驗 / 背包 SOFT_LONE_STATIC_MS 都沒變 → 單獨成立。
         ; 平常打怪金幣最久 4.5 分鐘沒變（12/03～12/06 兩台的 LagProbe）。
