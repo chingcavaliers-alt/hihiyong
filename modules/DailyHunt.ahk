@@ -1170,6 +1170,17 @@ DhBusSelect(p, g, idx, count) {
             if L.cur < L.total - L.visible
                 throw Error("公車清單捲不到最底（頁首第 " (L.cur + 1) " 筆，應該是第 " (L.total - L.visible + 1) " 筆）")
             row := idx - L.cur
+            ; v1.3.90.217：目標在最底那一頁的上面（12/03 起 CDM 電算室2 是第 26 筆，最底那頁從第 27 筆開始，每天都略過）→ 往上捲回來，讀回頁首確認
+            Loop 8 {
+                if row >= 0 && row < L.visible
+                    break
+                ApScrollMany(p, DH_BUS_LIST_X, 300, row < 0 ? -1 : 1, Min(10, Ceil((row < 0 ? -row : row - L.visible + 1) / 3)), 90)   ; 一格約 3 筆，捲過頭下一圈再修
+                ApWait(() => (ApGuardAny(), false), 300)
+                L2 := ReadGameBusList(pid)
+                if !IsObject(L2)
+                    break
+                L := L2, row := idx - L.cur
+            }
             if row < 0 || row >= L.visible
                 throw Error(g.name " 不在目前顯示的那一頁（第 " (idx + 1) " 筆，頁首第 " (L.cur + 1) " 筆）")
             if DhBusHoverClick(p, L, row, idx)
