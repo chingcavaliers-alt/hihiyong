@@ -8,7 +8,7 @@ SetKeyDelay 60, 60
 SetMouseDelay 60
 CoordMode "Mouse", "Screen"
 
-global APP_VERSION := "v1.3.90.214"
+global APP_VERSION := "v1.3.90.215"
 global APP_TITLE := "HIHIYONG 多帳號管理器 " APP_VERSION " Game Data"
 ; 遊戲視窗標題：11/15 官方新版從「HIHIYong2.0」改成「HIHIYong」。WinGetList(GAME_TITLE) 用部分比對，兩種都抓得到；逐一比對標題用 IsGameTitle
 global GAME_TITLE := "HIHIYong"
@@ -74,6 +74,7 @@ global hpAutoCalibNextTick:=0
 global HP_AUTO_CALIB_RETRY_MS:=120000
 ; v1.3.12.6: 新 session 連續這麼久都讀不到合理 HP，就判定 offset 失效（多半是維修更新），改走自動校正。
 global MEMORY_HP_SUSPECT_MS:=60000
+global SOFT_LONE_STATIC_MS:=600000   ; 多視窗判定時，單獨一隻自動攻擊開著、活動 10 分鐘沒變也算假在線
 ; v1.3.18.8：伺服器時間停止更新的假在線門檻（秒）
 global SOFT_SRV_SUSPECT_SEC:=Integer(IniRead(INI,"SoftDetect","ServerStallSuspectSec","40"))
 global SOFT_SRV_CONFIRM_SEC:=Integer(IniRead(INI,"SoftDetect","ServerStallConfirmSec","60"))
@@ -2254,7 +2255,7 @@ MemoryHPMonitorTick() {
             } else {
                 p.memHpPlausibleStreak:=0
             }
-            ; v1.3.90.214: 位置已驗證時，HP 一直是 0 就是角色本身死了（12/06 05:36 欸等假在線期間死亡、重新登入後
+            ; v1.3.90.215: 位置已驗證時，HP 一直是 0 就是角色本身死了（12/06 05:36 欸等假在線期間死亡、重新登入後
             ; 停在「您要重新復活嗎?」，以前只記 HP_ZERO_AT_START、不啟用死亡判定，就不會自動復活，躺到有人手動處理）。
             ; 連續 MEMORY_HP_SUSPECT_MS 都讀到 0 → 直接啟用死亡判定，照一般死亡流程（死亡事件 → 卡復活自動點復活）。
             if hp=0 {
@@ -2466,11 +2467,11 @@ SoftHpStaticMs(p) {
 }
 
 EvaluateMultiWindowFakeOnline() {
-    global profiles,SoftMinVotesEdit,softMultiConfirmTick
+    global profiles,SoftMinVotesEdit,softMultiConfirmTick,SOFT_LONE_STATIC_MS
     required:=Max(1,SoftMinVotesEdit.Value+0)
     ; 共同確認成立後的 3 分鐘內，慢幾秒才滿 60 秒的視窗不用再湊滿門檻（其他視窗已離開監控，永遠湊不到）：同一次卡住，一起處理
     fellowWindow:=softMultiConfirmTick && A_TickCount-softMultiConfirmTick<180000
-    candidates:=[], voters:=0, strong:=0
+    candidates:=[], voters:=0, strong:=0, lone:=[]
     for i,p in profiles {
         if !p.enabled || !p.softDetect || p.state!="監控中" || p.hpEventOpen || !ProfileGameAlive(p) || !p.memHpReadOk
             continue
@@ -2492,6 +2493,12 @@ EvaluateMultiWindowFakeOnline() {
         ; 「門檻降低」時要的較強證據：自動攻擊開著，而且血量 / 金幣 / 經驗 / 背包 3 分鐘都沒變
         if staticMs>=180000 && p.HasOwnProp("autoAtk") && p.autoAtk=1
             strong+=1
+        ; v1.3.90.215：只有一隻卡住時永遠湊不到票（12/06 另一台小白貓 05:35 起在機械區_2區自動攻擊開著，
+        ; 金幣 / 經驗 / 背包 4 小時 15 分都沒變，伺服器時間卻照走，一直「等待其他角色確認 1 / 3」）。
+        ; 自動攻擊開著、不在安全區，血量 / 金幣 / 經驗 / 背包 SOFT_LONE_STATIC_MS 都沒變 → 單獨成立。
+        ; 平常打怪金幣最久 4.5 分鐘沒變（12/03～12/06 兩台的 LagProbe）。
+        if staticMs>=SOFT_LONE_STATIC_MS && p.HasOwnProp("autoAtk") && p.autoAtk=1
+            lone.Push(i)
         if required=1 {
             ; 單一角色就成立時沒有別的視窗交叉，改用伺服器時間當第二個證據：
             ; 伺服器時間還在更新 → 只是閒置不是斷線，不算；讀不到伺服器時間 → 要靜止更久（3 分鐘）才算。
@@ -2511,6 +2518,10 @@ EvaluateMultiWindowFakeOnline() {
     reduced:=!fellowWindow && required>2 && voters<required && voters>=2 && count=voters && strong=count
     if reduced
         need:=count
+    loneMode:=false
+    if count<need && lone.Length {
+        candidates:=lone, count:=lone.Length, need:=count, loneMode:=true
+    }
     for idx in candidates {
         p:=profiles[idx]
         p.memSoftState := count>=need ? "已確認假在線" : "等待其他角色確認（" count " / " required (voters<required ? "，活著 " voters " 個，都停 3 分鐘就成立" : "") "）"
@@ -2530,7 +2541,7 @@ EvaluateMultiWindowFakeOnline() {
     names:=""
     for idx in candidates
         names.=(names="" ? "" : "、") profiles[idx].name
-    EventLog("GLOBAL","SOFT_MULTI_CONFIRMED","多視窗共同判定成立｜60秒無血量變化=" count "｜門檻=" required (fellowWindow ? "（同一次卡住稍後才滿 60 秒的視窗）" : "") (reduced ? "（其他角色死亡中，活著的 " count " 個都自動攻擊開著、3 分鐘沒變化）" : "") "｜" names)
+    EventLog("GLOBAL","SOFT_MULTI_CONFIRMED","多視窗共同判定成立｜60秒無血量變化=" count "｜門檻=" required (fellowWindow ? "（同一次卡住稍後才滿 60 秒的視窗）" : "") (loneMode ? "（自動攻擊開著，血量 / 金幣 / 經驗 / 背包 " Round(SOFT_LONE_STATIC_MS/60000) " 分鐘以上沒變，單獨成立）" : "") (reduced ? "（其他角色死亡中，活著的 " count " 個都自動攻擊開著、3 分鐘沒變化）" : "") "｜" names)
     for idx in candidates {
         p:=profiles[idx]
         if p.memSoftAlerted
@@ -2540,7 +2551,7 @@ EvaluateMultiWindowFakeOnline() {
         if p.softAutoRecover {
             AddRecentEvent("🔌 " p.name " 多視窗共同確認假在線｜加入自動恢復")
             EventLog(p.name,"SOFT_DISCONNECT_CONFIRMED","多視窗共同判定｜角色血量 " staticSec " 秒無變化｜共同異常 " count "/" required)
-            try SendDiscordMessage("🔴 HIHIYONG 已確認假在線`n角色：" p.name "`n多視窗共同判定：" count " 個角色血量超過 60 秒無變化`n將自動重新登入。")
+            try SendDiscordMessage("🔴 HIHIYONG 已確認假在線`n角色：" p.name (loneMode ? "`n自動攻擊開著，但血量 / 金幣 / 經驗 / 背包 " Floor(staticSec/60) " 分鐘沒有變化" : "`n多視窗共同判定：" count " 個角色血量超過 60 秒無變化") "`n將自動重新登入。")
             oldPid:=p.pid
             CloseMemoryHPHandle(oldPid)
             try ProcessClose oldPid
