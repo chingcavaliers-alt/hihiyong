@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ; v1.3.13.0 GameData：依 Game.pdb 解析出的位置直接讀取角色資料（唯讀）。
 ;
 ; HIHIYONG_GameOffsets.ini 由 tools\resolve_game_offsets.py 從 game.exe + Game.pdb 產生。
@@ -1247,11 +1247,12 @@ GameQuickKeysValidBuf(buf,at,cnt) {
     ; 開頭 24 位元組其實是遊戲選項（兩個開關、兩個 0～1 的比例、兩個小整數），每台電腦設定不同：
     ; 11/15 另一台電腦的值和這台不一樣，正確位置被判成「核對不過」、寵物 / 雇傭兵改用備用鍵。只看形狀不看實際值；
     ; 差 8 位元組（開頭 1.0f 落在開關位置）、差 0x20（開頭落在掃描碼 16,17,18…）的錯位置仍然對不上。
+    ; 12/07 6B15D616 另一台：正確位置的比例是 1.1f / 1.1f；差 0x130 的錯表比例是 0f / 1.4e-45f（整數 1 誤讀成 float）→ 放寬到 0～4、擋掉極小值
     loop 2
         if (v:=NumGet(buf,at-28+A_Index*4,"Int"))<0 || v>1
             return false
     loop 2
-        if !((f:=NumGet(buf,at-20+A_Index*4,"Float"))>=0 && f<=1)
+        if !((f:=NumGet(buf,at-20+A_Index*4,"Float"))=0 || (f>=0.000001 && f<=4))
             return false
     loop 2
         if (v:=NumGet(buf,at-12+A_Index*4,"Int"))<0 || v>10

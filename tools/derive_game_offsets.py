@@ -375,7 +375,10 @@ class Finder:
         if not d:
             return False
         a, b, f1, f2, c, e = struct.unpack("<2i2f2i", d)
-        return a in (0, 1) and b in (0, 1) and 0 <= f1 <= 1 and 0 <= f2 <= 1 and 0 <= c <= 10 and 0 <= e <= 10
+        # 12/07 6B15D616 另一台：正確位置的兩個比例是 1.1f / 1.1f（超過 1 就被擋），反而採用差 0x130 的錯表（比例 0f / 1.4e-45f，
+        # 其實是整數 1 被當成 float 讀）。比例放寬到 0～4，但非 0 的極小值（整數誤讀成 float）不算
+        ok = lambda f: f == 0 or 1e-6 <= f <= 4
+        return a in (0, 1) and b in (0, 1) and ok(f1) and ok(f2) and 0 <= c <= 10 and 0 <= e <= 10
 
     def v_quick_strict(self, rva):
         """在 v_quick 之外，還要求前面 24 位元組是已知的固定開頭（1,1,1.0f,1.0f,2,3）。

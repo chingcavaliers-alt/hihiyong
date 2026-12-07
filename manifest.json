@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.217",
+    "version":  "v1.3.90.218",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "6e039b012533e609b2ac5abf8640671dfe17f9ff99becaf7b57d26291ce269fd"
+                      "sha256":  "cabc14f18e44067e0f369fc84ac2f1a23ab0d62b2ae7f37329d08f7cfb5869ab"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "b729165b7310801b52e506b40c6c66e6e7fece02cb9427e6f875af27ca962736"
+                      "sha256":  "436cd355cb329495ec9d54878c218a39fe7fc4705f3320c134928b1dd674c611"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -211,7 +211,7 @@
                   },
                   {
                       "path":  "modules\\GameData.ahk",
-                      "sha256":  "453f973e9b3cb7935f0695ffcdc84db77a0d7086aa3accea100d3dbe7a287b13"
+                      "sha256":  "ef626a6802bf2e87e058c718b13ad5ec37e1ec6712650cec266a0c03e524816c"
                   },
                   {
                       "path":  "modules\\HourlySummary.ahk",
@@ -402,6 +402,10 @@
                       "sha256":  "265685dfbe7d9b9d2ccbdca506c51d398c71ba22c3b510a729c8d69fe15dad2f"
                   },
                   {
+                      "path":  "offsets_db\\6B15D616-223A000.ini",
+                      "sha256":  "d59b8ef62907812d33ce2728c5b822591bb6b31337dffe5a762fcafd3a05dca3"
+                  },
+                  {
                       "path":  "README_v1.3.13.0.txt",
                       "sha256":  "c73bda8e35485f805d96ae0ab390d7c1e9707a1e8f36499a509c9e5076a44893"
                   },
@@ -443,7 +447,7 @@
                   },
                   {
                       "path":  "tools\\derive_game_offsets.py",
-                      "sha256":  "a1d200aa6a4377cd76fc6a18ffb878172622a162e104ddd6c9f4786cfadff2c7"
+                      "sha256":  "36c0226318d89f8bfe123ee6cf983fbc1de7415e4a0eb0d6b367280c83d79a6f"
                   },
                   {
                       "path":  "tools\\droprates\\__pycache__\\droprates.cpython-312.pyc",
@@ -611,7 +615,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "86533584eec7a5a38b2f107b996e782b18beb9d366d8769dd9ab4476f6d5055c"
+                      "sha256":  "c45102d34e2bf1344cfcab249df62c2fa1eff301dc2a1654ca21bb39fc4bf6f6"
                   },
                   {
                       "path":  "登入測試.bat",
