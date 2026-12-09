@@ -258,7 +258,9 @@ GameOffsetsStartStatic(pid,build) {
     names:=GameOffsetsSortNames(names)
     refBuild:=SubStr(names[names.Length],1,-4)
     out:=dir "\" build ".static.ini",log:=dir "\" build ".static.log"
-    cmd:=A_ComSpec ' /c ' python ' -I "' tool '" --ref-exe "' dir "\" refBuild '.exe" --ref-ini "' GAME_OFFSETS_DB_DIR "\" refBuild '.ini" --exe "' exe '" --out "' out '" > "' log '" 2>&1'
+    ; 整串再包一層引號：cmd /c 後面第一個字是引號（python 路徑）而且有多組引號時，cmd 會拿掉頭尾的引號，
+    ; 指令被切壞、連 log 都沒產生（12/09 6B1759FE 兩台都是「離線比對沒有結果（沒有輸出）」）
+    cmd:=A_ComSpec ' /c "' python ' -I "' tool '" --ref-exe "' dir "\" refBuild '.exe" --ref-ini "' GAME_OFFSETS_DB_DIR "\" refBuild '.ini" --exe "' exe '" --out "' out '" > "' log '" 2>&1"'
     spid:=0
     try Run(cmd,A_ScriptDir,"Hide",&spid)
     catch

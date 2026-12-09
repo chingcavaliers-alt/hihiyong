@@ -162,6 +162,7 @@ def pick_reference(db, build):
 # ----------------------------------------------------------------- 找各個全域物件
 class Finder:
     def __init__(self, g, ref):
+        self.gaea_far = False
         self.g, self.ref = g, ref
         self.H = lambda key: int(ref[key].split("|")[0], 16)
 
@@ -211,7 +212,11 @@ class Finder:
             if self.valid_gaea(ref + d):
                 hits.append(d)
         if not hits:
-            raise Derive("找不到 GLGaeaClient（角色可能還沒登入遊戲）")
+            # 12/09 6B1759FE 版：其他全域物件只平移 +0x2000 左右，GLGaeaClient 卻搬到 -0x398FA0（超出搜尋範圍）→ 整個 .data 掃一遍，只有一處對得上才採用
+            hits = [rva - ref for rva in range(self.g.data_va, self.g.data_va + len(self.g.data) - 0x400, 8) if self.valid_gaea(rva)]
+            if len(hits) != 1:
+                raise Derive("找不到 GLGaeaClient（角色可能還沒登入遊戲）" if not hits else f"GLGaeaClient 有 {len(hits)} 個候選，無法決定")
+            self.gaea_far = True    # Gaea 單獨搬走：其他全域物件不能拿它的平移量當起點
         return min(hits, key=abs)
 
     # 其他全域物件
@@ -227,6 +232,27 @@ class Finder:
         if not hits:
             return None
         return min(hits, key=lambda d: abs(d - around))
+
+    def nearest_by_vft(self, key, validator, around, vkey, other_vft, other_vkey, span=SEARCH_NEAR):
+        """內介面：前後相鄰的幾個位置都過得了 v_inner（12/09 6B1759FE：+0x20B0 / +0x20B8 / +0x20D0，指向同一批視窗），
+        取「虛擬函式表平移量」最接近 ViewPort 虛擬函式表平移量的那個（真正的物件虛擬函式表和其他物件一起平移）。"""
+        if other_vft is None:
+            return None
+        want = other_vft - self.H(other_vkey)
+        ref, best = self.H(key), None
+        for d in range(around - span, around + span + 1, 8):
+            try:
+                if not validator(ref + d):
+                    continue
+            except (struct.error, TypeError):
+                continue
+            v = self.g.vft_of(self.g.base + ref + d)
+            if v is None:
+                continue
+            score = (abs(v - self.H(vkey) - want), abs(d - around))
+            if best is None or score < best[0]:
+                best = (score, d)
+        return best[1] if best else None
 
     def v_itemman(self, rva):
         g, H = self.g, self.H
@@ -422,6 +448,22 @@ def vft_delta(old_list, new_rva):
 
 
 # ----------------------------------------------------------------- 推算
+def anchors(deltas, gaea_last=False, gaea_far=False):
+    """搜尋其他全域物件時的平移量起點（不重複，依序）：Gaea、已找到的其他物件（中位數優先）、0；
+    gaea_last 時 Gaea 放到最後，gaea_far（Gaea 單獨搬走）時不用 Gaea。
+    中位數：12/09 6B1759FE 版大多數物件平移 +0x2000～+0x20B0，道具表 +0x2390、字串表 +0x20CA0；
+    以第一個找到的道具表為起點，好友表會選到 +0x25E0 那張每個角色都一樣的表（真正的在 +0x20A0）。"""
+    others = [d for k, d in deltas.items() if k != "GaeaInstanceRva"]
+    if others:
+        others = [sorted(others)[(len(others) - 1) // 2]] + others
+    g = [deltas["GaeaInstanceRva"]] if "GaeaInstanceRva" in deltas and not gaea_far else []
+    out = []
+    for d in (others + [0] + g) if gaea_last else (g + others + [0]):
+        if d not in out:
+            out.append(d)
+    return out
+
+
 def derive_one(g, ref):
     f = Finder(g, ref)
     H = f.H
@@ -434,12 +476,19 @@ def derive_one(g, ref):
                            ("ViewPortInstanceRva", f.v_viewport), ("InnerInterfaceRva", f.v_inner),
                            ("GlobalStageRva", f.v_stage), ("FriendInstanceRva", f.v_friend)):
         d = None
-        if key == "FriendInstanceRva":     # 先找有好友、名字讀得出來的；所有行程都沒好友才退回只看表的形狀
-            d = f.nearest(key, f.v_friend_named, dg)
-        if d is None:
-            d = f.nearest(key, validator, dg)
-        if d is None:   # 12/02 6B0F929F 版：道具表和 Gaea 的平移量差了 0xE070（超過 SEARCH_NEAR）→ 放寬範圍再找一次，一樣要驗證通過
-            d = f.nearest(key, validator, dg, SEARCH_WIDE)
+        # 平移量的起點：先用 Gaea 的，再用已找到的其他全域物件的（12/09 6B1759FE 版 Gaea 單獨搬走，其他物件都只平移 +0x2000 左右），最後用 0
+        for around in anchors(deltas, gaea_far=f.gaea_far):
+            if key == "FriendInstanceRva":     # 先找有好友、名字讀得出來的；所有行程都沒好友才退回只看表的形狀
+                d = f.nearest(key, f.v_friend_named, around)
+            if d is None and key == "InnerInterfaceRva" and "ViewPortInstanceRva" in deltas:
+                d = f.nearest_by_vft(key, validator, around, "InnerInterfaceVftableRvas",
+                                     g.vft_of(g.base + H("ViewPortInstanceRva") + deltas["ViewPortInstanceRva"]), "ViewPortVftableRvas")
+            if d is None:
+                d = f.nearest(key, validator, around)
+            if d is None:   # 12/02 6B0F929F 版：道具表和 Gaea 的平移量差了 0xE070（超過 SEARCH_NEAR）→ 放寬範圍再找一次，一樣要驗證通過
+                d = f.nearest(key, validator, around, SEARCH_WIDE)
+            if d is not None:
+                break
         if d is None:
             raise Derive(f"對不上 {key}")
         deltas[key] = d
@@ -462,6 +511,8 @@ def derive_one(g, ref):
         raise Derive("對不上 OuterInstanceRva")
     # 快捷鍵：有固定的 6 個掃描碼
     if "QuickKeysRva" in ref:
+        # 起點：其他全域物件的平移量（和快捷鍵表一起平移）優先，Gaea 最後（12/09 Gaea 單獨搬走）
+        dg = next((a for a in anchors(deltas, gaea_last=True, gaea_far=f.gaea_far)), dg)
         d = f.nearest("QuickKeysRva", f.v_quick_strict, dg)
         if d is None:   # 完整開頭對不上：「開頭前 4 項」和「只看形狀」一起找、取平移量最接近 Gaea 的，再不行退到「前面緊接著 (2, 3)」、只看掃描碼
             # 12/05 6B12B2FC 版另一台：真正的位置只過得了「形狀」，「開頭前 4 項」先誤中差 0x130 的另一張表就採用了 →
@@ -478,8 +529,9 @@ def derive_one(g, ref):
     # 每日任務狀態：打開過 T 視窗才有資料，只能靠前後已驗證的全域物件夾住（兩邊平移量相同才採用）
     if "DailyStateRva" in ref:
         old = H("DailyStateRva")
-        lo = [(H(k), d) for k, d in deltas.items() if H(k) < old]
-        hi = [(H(k), d) for k, d in deltas.items() if H(k) > old]
+        near = {k: d for k, d in deltas.items() if not (f.gaea_far and k == "GaeaInstanceRva")}
+        lo = [(H(k), d) for k, d in near.items() if H(k) < old]
+        hi = [(H(k), d) for k, d in near.items() if H(k) > old]
         if lo and hi:
             dlo = max(lo)[1]
             dhi = min(hi)[1]
@@ -489,6 +541,12 @@ def derive_one(g, ref):
                 good = [d for d in range(min(dlo, dhi), max(dlo, dhi) + 1, 8) if f.v_daily(old + d)]
                 if len(good) == 1:
                     deltas["DailyStateRva"] = good[0]
+        if "DailyStateRva" not in deltas:
+            # 12/09 6B1759FE 版：每日任務狀態和前後物件的平移量都不同（+0x2AD00，前後是 +0x2000 / +0x20A0）→ 整個 .data 找，
+            # 有開過 T（日期 / 列數合理）而且只有一處才採用
+            good = [rva - old for rva in range(g.data_va, g.data_va + len(g.data) - 0x40, 8) if f.v_daily(rva)]
+            if len(good) == 1:
+                deltas["DailyStateRva"] = good[0]
     # 虛擬函式表
     vdelta = {}
     old_v = lambda key: [int(x, 16) for x in ref[key].split("|")]
@@ -539,10 +597,10 @@ def derive_one(g, ref):
                 continue
             raise Derive(f"無法確認 {key}（候選 {len(ok)} 個）")
         vdelta[key] = ok[0]
-    return deltas, vdelta
+    return deltas, vdelta, f.gaea_far
 
 
-def compose(ref, deltas, vdelta, build):
+def compose(ref, deltas, vdelta, build, gaea_far=False):
     out = {}
     unhandled = []
     for k, v in ref.items():
@@ -562,7 +620,7 @@ def compose(ref, deltas, vdelta, build):
             raise Derive(f"無法推算 {k}")
         else:
             out[k] = v
-    if "DailyStateRva" not in out and "GaeaInstanceRva" in out:
+    if "DailyStateRva" not in out and "GaeaInstanceRva" in out and not gaea_far:   # Gaea 單獨搬走時這個距離不成立
         # 2026-11-22：推不出來時以前直接拿掉，下一版用這版當參考也沒有，6B013031 起一路都讀不到每日任務。
         # 6AEDB170 起每個版本都是 GaeaInstanceRva-0x30B0（11/22 6B019B54 實機核對），先用這個距離；讀取端會檢查日期 / 列數。
         out["DailyStateRva"] = f"0x{int(out['GaeaInstanceRva'], 16) - 0x30B0:X}"
@@ -770,8 +828,8 @@ def main():
                 g = Game(pid)
                 build = g.build
                 ref = pick_reference(args.db, build)
-                deltas, vdelta = derive_one(g, ref)
-                values = compose(ref, deltas, vdelta, build)
+                deltas, vdelta, gaea_far = derive_one(g, ref)
+                values = compose(ref, deltas, vdelta, build, gaea_far)
                 gaea = g.base + int(ref["GaeaInstanceRva"], 16) + deltas["GaeaInstanceRva"]
                 ref_exe = args.ref_exe or (args.db.parent / "game_ref" / f"{ref['Build']}.exe")
                 for k in ("FieldNote", "FieldError"):   # 參考版本自己的比對說明不能沿用到新版（12/02 比對成功仍留著「沒有 game_ref」）
