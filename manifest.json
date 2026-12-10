@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.219",
+    "version":  "v1.3.90.220",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "a277bec4f5c3af1b43b6f462fc43602b4591afdbe0802af49a8651cf409ac0c1"
+                      "sha256":  "bd05dbef6b5a17c84b91ce2d95040352ce440ad421e8ec2e2d9b5cbe41e051f6"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "372b86a4c705966bbcf2cdb2b07ec3c96424f5ca434f79e5c8b59a46ff632aa3"
+                      "sha256":  "82f0ef9e9e7380b722490c465b71749b5bcc2b7af43ae5315f7148335b04f5bc"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -211,7 +211,7 @@
                   },
                   {
                       "path":  "modules\\GameData.ahk",
-                      "sha256":  "a6c1ed73128f09796317a324252bdba24ad8c1e271b27584229c40e3a2a3a9fa"
+                      "sha256":  "918729cf1f78a94548798586a7410c6ce59b8da5834618292a1ebe5f912c34cd"
                   },
                   {
                       "path":  "modules\\HourlySummary.ahk",
@@ -247,7 +247,7 @@
                   },
                   {
                       "path":  "modules\\LoginUi.ahk",
-                      "sha256":  "bba13f20366e25e9e401402f470bdd5c800d51b1441253a824839355801452fb"
+                      "sha256":  "27096986ad8fcc6bd65146b901d74d4b0106372d388d89098dc8f33b1b494d32"
                   },
                   {
                       "path":  "modules\\MBox.ahk",
@@ -408,6 +408,10 @@
                   {
                       "path":  "offsets_db\\6B1759FE-223D000.ini",
                       "sha256":  "d837456860b27161ebdd532e427c1c86a001496935dcb5d25bb892d4afc6ffde"
+                  },
+                  {
+                      "path":  "offsets_db\\6B1A89E4-224F000.ini",
+                      "sha256":  "b2183160db7151928ffb5d72e87cbec25e1897f10dc14d65c7ecd52049c0fd4c"
                   },
                   {
                       "path":  "README_v1.3.13.0.txt",
@@ -619,7 +623,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "a641e739da52147ddb7495548ea750e596b7642f50e6f7a0f4e9b651ccfbe0cd"
+                      "sha256":  "00728feb43625401773630c24f9714cfc5215867edf6894658168ceafe4d3c0b"
                   },
                   {
                       "path":  "登入測試.bat",

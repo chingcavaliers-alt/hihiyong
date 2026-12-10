@@ -1331,7 +1331,13 @@ ReadGameMagicDollOut(pid) {
 ; 還沒有資料（今日欄位 0 / 沒有任務），或任務是前一天的（row.day 不等於 today），也回傳 0（呼叫端要先開 T 再讀）。
 ; 11/22：本機推算的版本（6B013031 起）一路沒有 DailyStateRva，T 開著也讀不到。沒有時改用 GaeaInstanceRva-0x30B0
 ; （6AEDB170 起每個版本都是這個距離，11/22 6B019B54 實機核對過）；位置不對時下面的日期 / 列數檢查會擋掉，回傳 0。
+; 12/09 起 Gaea 和每日任務狀態不再相鄰（6B1759FE 版 Gaea 單獨搬走；6B1A89E4 版推算當下沒開過 T，用了 Gaea-0x30B0 = 錯的位置）：
+; 讀不到時在隊伍物件附近 ±0x40000 找「今天日期 + 合理列數 + 第一列也是今天」而且只有一處的位置，找到就這次執行期間改用並記日誌。
+global gameDailyFix := Map(), gameDailyScanTick := Map()
 DailyStateRvaOf() {
+    global gameDailyFix, gameOffsets
+    if gameDailyFix.Has(b:=gameOffsets.Get("Build",""))
+        return gameDailyFix[b]
     v:=GameOffset("DailyStateRva")
     if v
         return v
@@ -1354,8 +1360,11 @@ ReadGameDailyTasks(pid) {
         return 0
     today:=NumGet(head,GameOffset("DailyTodayOffset"),"UInt")
     count:=NumGet(head,GameOffset("DailyCountOffset"),"UInt")
-    if !today || !count || count>rowMax
+    if !today || !count || count>rowMax {
+        if (found:=DailyStateScan(pid,hProc,base,rowMax,rowBytes))
+            return ReadGameDailyTasks(pid)
         return 0
+    }
     res:={today:today,rows:[]}
     Loop count {
         row:=GameReadBuf(hProc,state+GameOffset("DailyRowsOffset")+(A_Index-1)*rowBytes,rowBytes)
@@ -1377,6 +1386,39 @@ ReadGameDailyTasks(pid) {
         res.rows.Push(r)
     }
     return res
+}
+DailyStateScan(pid, hProc, base, rowMax, rowBytes) {
+    global gameDailyFix, gameDailyScanTick, gameOffsets
+    build:=gameOffsets.Get("Build","")
+    party:=GameOffset("PartyInstanceRva")
+    if gameDailyFix.Has(build) || !party || A_TickCount-gameDailyScanTick.Get(build,-600000)<60000
+        return 0
+    gameDailyScanTick[build]:=A_TickCount
+    span:=0x40000,lo:=Max(0x1000,party-span)
+    buf:=GameReadBuf(hProc,base+lo,span*2)
+    if !buf
+        return 0
+    day:=DateDiff(A_NowUTC,"19700101","Days")
+    tOff:=GameOffset("DailyTodayOffset"),cOff:=GameOffset("DailyCountOffset"),rOff:=GameOffset("DailyRowsOffset"),dOff:=GameOffset("DailyRowDayOffset")
+    hits:=[]
+    Loop (span*2-rOff-rowBytes)//8 {
+        o:=(A_Index-1)*8
+        t:=NumGet(buf,o+tOff,"UInt")
+        if t<day-1 || t>day+1
+            continue
+        c:=NumGet(buf,o+cOff,"UInt")
+        if c<1 || c>rowMax || NumGet(buf,o+rOff+dOff,"UInt")!=t
+            continue
+        hits.Push(lo+o)
+        if hits.Length>1
+            break
+    }
+    if hits.Length!=1
+        return 0
+    old:=DailyStateRvaOf()
+    gameDailyFix[build]:=hits[1]
+    try EventLog("GLOBAL","DAILY_STATE_FOUND","每日任務狀態位置 0x" Format("{:X}",old) " 讀不到，在隊伍附近找到 0x" Format("{:X}",hits[1]) "｜版本 " build)
+    return hits[1]
 }
 ; 介面視窗指標：which = "Bus"（公車）/ "Dialogue"（NPC 對話）/ "LargeMap"（大地圖）；讀不到回傳 0。
 GameInnerWindow(pid, which) {

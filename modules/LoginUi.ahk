@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ; H-033 登入畫面直接讀遊戲記憶體（取代 8 個預設點）
 ;
 ; 登入 / 選伺服器 / 選角畫面（COuterInterface）每個按鈕、輸入框的位置、文字與是否顯示都在記憶體裡，
@@ -261,6 +261,9 @@ LoginMemoryGate(hwnd, key, profileName, timeoutSec:=60) {
     if !sawPage
         return false
     EventLog(profileName,"LOGIN_MEMORY_TIMEOUT",stage "｜" timeoutSec " 秒內記憶體沒有確認到這個畫面")
+    ; 12/10 另一台：選到角色後「開始遊戲」一直等不到，沒有畫面看不出擋住的是什麼 → 存一張
+    if key="startgame" || key="char"
+        try LoginFailShot(hwnd,{name:profileName},"LOGIN_MEMORY_SHOT",stage "逾時")
     throw Error(stage " Timeout：" timeoutSec " 秒內未確認畫面 Ready（記憶體）。")
 }
 
@@ -339,20 +342,27 @@ LoginSelectIndex(hwnd, p, pid, target) {
     }
     if target>3
         throw Error("第 " target+1 " 隻角色的選角位置還不支援（目前只支援前 4 隻）；已停止並保留遊戲視窗。")
-    x0:=LOGIN_CHAR_X0,y:=LOGIN_CHAR_Y
+    ; 先點內建的角色模型位置（遊戲畫面固定 1024x768），點不到才用使用者校正的「角色」預設點。
+    ; 12/10 另一台電腦遊戲更新、記憶體登入暫時不能用時重設了 8 點，「角色」點設在 (477,593)，
+    ; 以前把它當成第 1 隻的位置往右推算，點到角色之間 / 下方，選角一直要重點、之後「開始遊戲」常等不到
+    bases:=[{x0:LOGIN_CHAR_X0,y:LOGIN_CHAR_Y,tag:""}]
     if points.Has("char") && points["char"].nx!="" {
-        x0:=Round(points["char"].nx*1024),y:=Round(points["char"].ny*768)
+        ux:=Round(points["char"].nx*1024),uy:=Round(points["char"].ny*768)
+        if ux!=LOGIN_CHAR_X0 || uy!=LOGIN_CHAR_Y
+            bases.Push({x0:ux,y:uy,tag:"（使用者設定的角色點）"})
     }
-    for off in (target=0 ? [0,-20,20] : [0,-25,25,-50,50,-75,75]) {
-        if abortRequested
-            throw Error("使用者停止測試。")
-        ClickPoint(hwnd,"charslot",{x:x0+target*LOGIN_CHAR_DX+off,y:y})
-        Loop 8 {
-            Sleep 150
-            lc:=LoginUiLoby(pid)
-            if IsObject(lc) && lc.selected=target {
-                EventLog(p.name,"LOGIN_CHAR","已選到「" lc.chars[target+1].name "」（第 " target+1 " 隻）｜位置偏移 " off)
-                return true
+    for b in bases {
+        for off in (target=0 ? [0,-20,20] : [0,-25,25,-50,50,-75,75]) {
+            if abortRequested
+                throw Error("使用者停止測試。")
+            ClickPoint(hwnd,"charslot",{x:b.x0+target*LOGIN_CHAR_DX+off,y:b.y})
+            Loop 8 {
+                Sleep 150
+                lc:=LoginUiLoby(pid)
+                if IsObject(lc) && lc.selected=target {
+                    EventLog(p.name,"LOGIN_CHAR","已選到「" lc.chars[target+1].name "」（第 " target+1 " 隻）｜位置偏移 " off b.tag)
+                    return true
+                }
             }
         }
     }
