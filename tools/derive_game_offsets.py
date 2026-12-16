@@ -372,7 +372,12 @@ class Finder:
         if not d:
             return False
         v = struct.unpack("<%di" % n, d)
-        return all(0 < x < 256 for x in v) and len(set(v)) == len(v)
+        if not (all(0 < x < 256 for x in v) and len(set(v)) == len(v)):
+            return False
+        # 12/16 6B216B90：形狀誤中旁邊的 1,2,3,…,8（開頭全 0）、1,2,4,8,…（位元表）→ 等差 / 等比的數列不是快捷鍵
+        steps = {b - a for a, b in zip(v, v[1:])}
+        ratios = {b / a for a, b in zip(v, v[1:])}
+        return len(steps) > 1 and len(ratios) > 1
 
     def v_quick_tail(self, rva):
         """strict 找不到時的中間一關：快捷鍵表前面緊接著的兩個值一定是 (2, 3)（固定開頭的最後兩項）。
@@ -401,6 +406,8 @@ class Finder:
         if not d:
             return False
         a, b, f1, f2, c, e = struct.unpack("<2i2f2i", d)
+        if not any(struct.unpack("<6i", d)):   # 開頭 24 位元組全 0：是別的表（12/16 6B216B90 誤中 0x15C5E58）
+            return False
         # 12/07 6B15D616 另一台：正確位置的兩個比例是 1.1f / 1.1f（超過 1 就被擋），反而採用差 0x130 的錯表（比例 0f / 1.4e-45f，
         # 其實是整數 1 被當成 float 讀）。比例放寬到 0～4，但非 0 的極小值（整數誤讀成 float）不算
         ok = lambda f: f == 0 or 1e-6 <= f <= 4
@@ -511,18 +518,31 @@ def derive_one(g, ref):
         raise Derive("對不上 OuterInstanceRva")
     # 快捷鍵：有固定的 6 個掃描碼
     if "QuickKeysRva" in ref:
-        # 起點：其他全域物件的平移量（和快捷鍵表一起平移）優先，Gaea 最後（12/09 Gaea 單獨搬走）
-        dg = next((a for a in anchors(deltas, gaea_last=True, gaea_far=f.gaea_far)), dg)
-        d = f.nearest("QuickKeysRva", f.v_quick_strict, dg)
-        if d is None:   # 完整開頭對不上：「開頭前 4 項」和「只看形狀」一起找、取平移量最接近 Gaea 的，再不行退到「前面緊接著 (2, 3)」、只看掃描碼
+        # 起點：其他全域物件的平移量（和快捷鍵表一起平移）優先，Gaea 最後（12/09 Gaea 單獨搬走）。
+        # 12/16 6B216B90：全域物件分兩群平移（ViewPort / GlobalStage +0x3D080、其他 +0x494B0），中位數落在另一群，
+        # 只用第一個起點時形狀誤中 0x15C5E58 的 1..8 表 → 參考位置最接近快捷鍵表的那個物件的平移量排第一，其餘依序試
+        qref = f.H("QuickKeysRva")
+        near = sorted((k for k in deltas if k != "GaeaInstanceRva" and k in ref), key=lambda k: abs(f.H(k) - qref))
+        starts = []
+        for a in [deltas[near[0]]] * bool(near) + list(anchors(deltas, gaea_last=True, gaea_far=f.gaea_far)) + [dg]:
+            if a not in starts:
+                starts.append(a)
+
+        def first(*vals):
+            for a in starts:
+                hits = [x for x in (f.nearest("QuickKeysRva", v, a) for v in vals) if x is not None]
+                if hits:
+                    return min(hits, key=lambda x: abs(x - a))
+            return None
+        d = first(f.v_quick_strict)
+        if d is None:   # 完整開頭對不上：「開頭前 4 項」和「只看形狀」一起找、取最接近起點的，再不行退到「前面緊接著 (2, 3)」、只看掃描碼
             # 12/05 6B12B2FC 版另一台：真正的位置只過得了「形狀」，「開頭前 4 項」先誤中差 0x130 的另一張表就採用了 →
             # 叫雇傭兵從 Q 變成按 3、寵物從 A 變成按 6（這台推算的平移量和 Gaea 完全一樣）
-            hits = [x for x in (f.nearest("QuickKeysRva", v, dg) for v in (f.v_quick_head, f.v_quick_shape)) if x is not None]
-            d = min(hits, key=lambda x: abs(x - dg)) if hits else None
+            d = first(f.v_quick_head, f.v_quick_shape)
         if d is None:
-            d = f.nearest("QuickKeysRva", f.v_quick_tail, dg)
+            d = first(f.v_quick_tail)
         if d is None:
-            d = f.nearest("QuickKeysRva", f.v_quick, dg)
+            d = first(f.v_quick)
         if d is None:
             raise Derive("對不上 QuickKeysRva")
         deltas["QuickKeysRva"] = d

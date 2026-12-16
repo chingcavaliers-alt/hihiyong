@@ -295,7 +295,10 @@ GameOffsetsTryProvisional(build,refBuild) {
     r:=GameOffsetsReadMap(GAME_OFFSETS_DB_DIR "\" refBuild ".ini")
     if c.Get("Status","")!="OK" || c.Get("Build","")!=build || r.Get("Status","")!="OK"
         || !IsInteger(c.Get("ToolVersion","")) || Integer(c["ToolVersion"])<GAME_OFFSETS_TOOL_VERSION {
-        EventLog("GLOBAL","GAME_OFFSETS_PROVISIONAL_SKIP","離線比對沒有結果（" c.Get("Error",c.Get("Status","沒有輸出")) "），不暫用")
+        why:=c.Get("Error",c.Get("Status",""))
+        if why=""   ; 沒有 ini：工具在 log 最後一行寫了失敗原因（12/16 6B216B90：GLGaeaClient 兩個候選同票）
+            try why:=Trim(RegExReplace(FileRead(A_ScriptDir "\game_ref\" build ".static.log","CP0"),"s)^.*\R(?=.)"),"`r`n ")
+        EventLog("GLOBAL","GAME_OFFSETS_PROVISIONAL_SKIP","離線比對沒有結果（" (why="" ? "沒有輸出" : why) "），不暫用")
         return false
     }
     diff:="",n:=0
@@ -1233,7 +1236,7 @@ GameQuickKeysCodesOk(buf,at,cnt) {
             run:=false
         seen[v]:=1,prev:=v
     }
-    if run
+    if run || GameQuickKeysSeries(buf,at,cnt)
         return false
     ; 差 8 位元組：前兩格其實是開頭的最後兩項（2,3 / 3,3 這類小整數）；前兩格都 ≤ 4（Esc、1、2、3）就當作錯位，寧可改用備用鍵
     return !(NumGet(buf,at,"Int")<=4 && NumGet(buf,at+4,"Int")<=4)
@@ -1259,6 +1262,13 @@ GameQuickKeysValidBuf(buf,at,cnt) {
     loop 2
         if (v:=NumGet(buf,at-12+A_Index*4,"Int"))<0 || v>10
             return false
+    ; 12/16 6B216B90：推算誤中開頭全 0、後面是 1,2,3,…,8 的表（快捷鍵變成 Esc,1,2…）；開頭全 0 不是遊戲選項
+    zero:=true
+    loop 6
+        if NumGet(buf,at-28+A_Index*4,"Int")
+            zero:=false
+    if zero
+        return false
     seen:=Map()
     Loop cnt {
         v:=NumGet(buf,at+(A_Index-1)*4,"Int")
@@ -1266,7 +1276,22 @@ GameQuickKeysValidBuf(buf,at,cnt) {
             return false
         seen[v]:=1
     }
-    return true
+    return !GameQuickKeysSeries(buf,at,cnt)
+}
+; 等差（1,2,3…、5,6,7…）或等比（1,2,4,8…）的數列：是旁邊的編號 / 位元表，不是快捷鍵
+GameQuickKeysSeries(buf,at,cnt) {
+    if cnt<3
+        return false
+    a:=NumGet(buf,at,"Int"),b:=NumGet(buf,at+4,"Int"),ar:=true,ge:=true
+    Loop cnt-2 {
+        c:=NumGet(buf,at+(A_Index+1)*4,"Int")
+        if c-b!=b-a
+            ar:=false
+        if c*a!=b*b
+            ge:=false
+        a:=b,b:=c
+    }
+    return ar || ge
 }
 GameQuickKeysScan(h,base,oldOff,cnt) {
     lo:=Max(24,oldOff-0x400)
