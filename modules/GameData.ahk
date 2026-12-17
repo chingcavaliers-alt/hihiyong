@@ -557,6 +557,12 @@ GameOffsetsStartDerive(pid,build) {
     python:=FindPythonLauncher()
     exe:=""
     try exe:=ProcessGetPath(pid)
+    ; 12/16 另一台 6B226BCE：沒有 Python，推算整晚都沒跑、日誌也沒寫，只看到「遊戲資料 不可讀」→ 寫一次原因
+    if python="" && !gameOffsetsDeriveTried.Has(build "_nopy") {
+        gameOffsetsDeriveTried[build "_nopy"]:=1
+        EventLog("GLOBAL","GAME_OFFSETS_NO_PYTHON","版本 " build " 要由執行中的遊戲推算，但這台找不到 Python（runtime\python 或 py.exe）｜等 GitHub 上有這個版本的位置資料")
+        AddRecentEvent("⚠ 新版遊戲 " build " 的資料位置要推算，但這台沒有 Python：等作者把位置資料放上 GitHub")
+    }
     if python="" || exe="" || !FileExist(A_ScriptDir "\tools\derive_game_offsets.py")
         return
     pids:=" --pid " pid
