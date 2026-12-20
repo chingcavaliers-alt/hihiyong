@@ -1,5 +1,5 @@
 {
-    "version":  "v1.3.90.223",
+    "version":  "v1.3.90.224",
     "files":  [
                   {
                       "path":  ".gitattributes",
@@ -7,7 +7,7 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "ae733220b37799de4b456dc54680c5be314e74a8d82de55902776955c0782bb8"
+                      "sha256":  "dd1dfbd77eb575e1833d4a5f544ed9a319d6c24f2bbf93deae16648f19aa6ee6"
                   },
                   {
                       "path":  "DailyTemplates\\character_title.bmp",
@@ -55,7 +55,7 @@
                   },
                   {
                       "path":  "HIHIYONG_MultiAccount_Manager_v1.3.13.0_GameData.ahk",
-                      "sha256":  "4c5103a2414b09399dc1691da9c28cf3b2dcc7359514dd3f42cc82dd74151adb"
+                      "sha256":  "3f77f53c574d21a2b2ec3275ee6fdfccdadf1efdffb811f6ad58cdc7b7bc5df9"
                   },
                   {
                       "path":  "Lib\\ComVar.ahk",
@@ -211,7 +211,7 @@
                   },
                   {
                       "path":  "modules\\GameData.ahk",
-                      "sha256":  "fbe84d40b3122053b2b70eca8e91f2c044f254df3df072d75d2cb17e99f6abee"
+                      "sha256":  "0fec40727af2de893cd6b6fbd9ed18b01c0c78e67d0b77768eb5f41f99d27127"
                   },
                   {
                       "path":  "modules\\HourlySummary.ahk",
@@ -463,7 +463,7 @@
                   },
                   {
                       "path":  "tools\\derive_game_offsets.py",
-                      "sha256":  "f1a24f8782b67e4186666f19e24bca612e996698a9797516b7e23ce64c50e2ad"
+                      "sha256":  "9f6faa63d2d5369023300d76089954cf83de900fcfd8a297f0c09a9da49ac833"
                   },
                   {
                       "path":  "tools\\droprates\\__pycache__\\droprates.cpython-312.pyc",
@@ -631,7 +631,7 @@
                   },
                   {
                       "path":  "ui\\index.html",
-                      "sha256":  "af48ab07fc0ce6f7a3867146027bbca26849bb741d493aa157fcabb54cd64617"
+                      "sha256":  "e95ce6c7f87b07f7620a0258323f20476d3f81ed5bfbdc194523974800753211"
                   },
                   {
                       "path":  "登入測試.bat",

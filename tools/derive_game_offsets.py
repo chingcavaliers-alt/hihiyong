@@ -372,9 +372,15 @@ class Finder:
         if not d:
             return False
         v = struct.unpack("<%di" % n, d)
-        if not (all(0 < x < 256 for x in v) and len(set(v)) == len(v)):
+        return all(0 < x < 256 for x in v) and len(set(v)) == len(v)
+
+    def v_quick_loose(self, rva):
+        """沒有開頭可核對時（tail / 只看掃描碼）：等差 / 等比的數列（1,2,3,…、1,2,4,8,… 這類編號 / 位元表）不算。
+        有開頭可核對時不能擋：12/20 另一台道具快捷欄設成數字鍵 4～9（掃描碼 5..10 連號），221 一律擋掉連號，
+        推算和執行時都採用差 0x20 的錯表，每日討伐按起點卡一直沒回到起點。"""
+        if not self.v_quick(rva):
             return False
-        # 12/16 6B216B90：形狀誤中旁邊的 1,2,3,…,8（開頭全 0）、1,2,4,8,…（位元表）→ 等差 / 等比的數列不是快捷鍵
+        v = struct.unpack("<%di" % self.H("QuickKeysCount"), rd(self.g.h, self.g.base + rva, 4 * self.H("QuickKeysCount")))
         steps = {b - a for a, b in zip(v, v[1:])}
         ratios = {b / a for a, b in zip(v, v[1:])}
         return len(steps) > 1 and len(ratios) > 1
@@ -383,7 +389,7 @@ class Finder:
         """strict 找不到時的中間一關：快捷鍵表前面緊接著的兩個值一定是 (2, 3)（固定開頭的最後兩項）。
         只看「6 個不重複的掃描碼」會誤中差 8 位元組的位置：把開頭的 (2, 3) 當成前兩個快捷鍵（變成 1、2），
         後面每一格都錯兩格，按錯鍵（2026-11-09 另一台電腦實際發生：召喚傭兵按到 E = 命運箱子、召喚寵物按到 W = 前點卡）。"""
-        if not self.v_quick(rva):
+        if not self.v_quick_loose(rva):
             return False
         d = rd(self.g.h, self.g.base + rva - 8, 8)
         return bool(d) and struct.unpack("<2i", d) == (2, 3)
@@ -542,7 +548,7 @@ def derive_one(g, ref):
         if d is None:
             d = first(f.v_quick_tail)
         if d is None:
-            d = first(f.v_quick)
+            d = first(f.v_quick_loose)
         if d is None:
             raise Derive("對不上 QuickKeysRva")
         deltas["QuickKeysRva"] = d

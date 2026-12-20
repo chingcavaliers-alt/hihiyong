@@ -1195,7 +1195,11 @@ GameQuickKeysRva(pid,h,base,cnt) {
         }
         if !gameQuickKeysWarned.Has(build) {
             gameQuickKeysWarned[build]:=1
-            try EventLog("GLOBAL","QUICKKEYS_OFFSET_BAD","快捷鍵表 0x" Format("{:X}",off) " 讀到的按鍵不合理（有空格或重複）｜版本 " build "｜改用設定檔的備用鍵")
+            codes:=""
+            if buf
+                Loop 12
+                    codes.=NumGet(buf,(A_Index-1)*4,"Int") (A_Index=6 ? "｜" : " ")
+            try EventLog("GLOBAL","QUICKKEYS_OFFSET_BAD","快捷鍵表 0x" Format("{:X}",off) " 讀到的按鍵不合理（有空格或重複）：" Trim(codes) "｜版本 " build "｜改用設定檔的備用鍵")
             try AddRecentEvent("⚠ 讀不到遊戲的快捷鍵設定：寵物 / 雇傭兵 / 每日道具改用設定檔的備用鍵")
         }
         return 0
@@ -1282,7 +1286,8 @@ GameQuickKeysValidBuf(buf,at,cnt) {
             return false
         seen[v]:=1
     }
-    return !GameQuickKeysSeries(buf,at,cnt)
+    ; 開頭形狀對得上就不擋連號：12/20 另一台道具快捷欄設成數字鍵 4～9（掃描碼 5..10），221 擋掉連號後一直按錯鍵
+    return true
 }
 ; 等差（1,2,3…、5,6,7…）或等比（1,2,4,8…）的數列：是旁邊的編號 / 位元表，不是快捷鍵
 GameQuickKeysSeries(buf,at,cnt) {
