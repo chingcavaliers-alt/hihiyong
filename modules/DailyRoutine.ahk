@@ -35,6 +35,7 @@ global DAILY_QUICK_KEYS := Trim(IniRead(INI,"DailyItems","QuickKeys","q,w,e,a,s,
 global DAILY_WEAPON_CHOICE_INDEX := Integer(IniRead(INI,"DailyItems","WeaponChoiceIndex","5"))
 global DAILY_STEP_TIMEOUT_MS := 6000
 global DAILY_TELEPORT_TIMEOUT_MS := 45000
+global DAILY_TELEPORT_RETRY_MS := 10000   ; 按傳送卡後這麼久地圖沒變、卡片也沒用出 → 再按（最多 3 次，總時限不變）
 global DAILY_FRESH_SEC := 12*3600          ; 剩餘時間超過這個值的一日道具視為「今天已更換」
 global DAILY_CLIENT_W := 1024, DAILY_CLIENT_H := 768
 global dailyRunQueue := []
@@ -363,7 +364,8 @@ DailyRoutineSteps(ctx) {
             : DailyModeOf(ctx.p)="auto" ? "原地更換（道具快捷欄沒有起點卡 / 前點卡，自動改成不回城），換完留在原地" : "原地更換（角色設定：不回城），換完留在原地")
     } else {
         DailyStep(ctx,"Q 回城（過圖讓到期道具消失）")
-        DailyTeleport(ctx,DailyCardKey(ctx,"起點傳送卡",DAILY_START_KEY))
+        k:=DailyCardKey(ctx,"起點傳送卡",DAILY_START_KEY,&cid)
+        DailyTeleport(ctx,k,true,cid)
     }
     ; v1.3.24.0：換裝前一定要確認自動攻擊（F6）已關閉；讀不到狀態就停止，不盲按（F6 是開關，可能反而打開）。
     if !DailySetAutoAttack(ctx,false)
@@ -424,7 +426,8 @@ DailyRoutineSteps(ctx) {
         DailyWaitUntil(ctx,"讀不到目前所在地圖",() => DailyWhere(pid)!="",5000)
         if DailyWhere(pid)="town" {
             DailyStep(ctx,"W 前點到怪物區")
-            DailyTeleport(ctx,DailyCardKey(ctx,"前點傳送卡",DAILY_PREV_KEY))
+            k:=DailyCardKey(ctx,"前點傳送卡",DAILY_PREV_KEY,&cid)
+            DailyTeleport(ctx,k,true,cid)
         }
         DailyWaitUntil(ctx,"角色不在怪物地圖（目前在 " (DailyTownName(pid)!="" ? DailyTownName(pid) : "無法辨識的地圖") "）",() => DailyWhere(pid)="field",5000)
         DailyStep(ctx,"F6 開啟自動攻擊並確認")
@@ -619,7 +622,8 @@ DailyQuickInfo(pid, needle) {
 
 ; 要按哪個鍵用卡：用快捷欄裡實際的位置。讀不到快捷欄資料（舊的位置檔）就照舊按 fallback（Q / W）並寫進日誌；
 ; 讀得到、但快捷欄裡找不到這張卡就停止（不亂按：Q / W 那一格可能是別的道具）。
-DailyCardKey(ctx, needle, fallback) {
+DailyCardKey(ctx, needle, fallback, &id:="") {
+    id:=""
     info:=DailyQuickInfo(ctx.pid,needle)
     if info="" {
         EventLog(ctx.name,"DAILY_WARN","讀不到道具快捷欄，照舊按 " StrUpper(fallback))
@@ -631,6 +635,7 @@ DailyCardKey(ctx, needle, fallback) {
         throw Error("「" needle "」放在道具快捷欄第 " info.slot " 格，但不知道這一格對應哪個鍵；請在設定檔 [DailyItems] QuickKeys 填入每一格的鍵")
     if info.key!=fallback
         DailyStep(ctx,"「" needle "」在快捷欄第 " info.slot " 格，改按 " StrUpper(info.key) "（不是 " StrUpper(fallback) "）")
+    id:=info.id
     return info.key
 }
 
@@ -660,13 +665,35 @@ DailySetCardKeys(rawValue) {
     return true
 }
 
-DailyTeleport(ctx, key, required:=true) {
-    global DAILY_TELEPORT_TIMEOUT_MS
+DailyTeleport(ctx, key, required:=true, cardId:="") {
+    global DAILY_TELEPORT_TIMEOUT_MS,DAILY_TELEPORT_RETRY_MS
     pid:=ctx.pid
     before:=ReadGameMapId(pid)
-    DailyKey(ctx,key)
+    failText:="按 " StrUpper(key) " 後地圖沒有改變"
+    moved:=() => (m:=ReadGameMapId(pid))!="" && m!=before && GameCharacterLoaded(pid)
+    start:=A_TickCount
+    left:=() => Max(1000,DAILY_TELEPORT_TIMEOUT_MS-(A_TickCount-start))
+    ; 12/20 小柯基、椰奶：打怪中只按一次 Q，卡片沒用出去（被攻擊 / 技能動作吃掉），乾等 45 秒就失敗；手動重跑一次就好。
+    ; → 10 秒內地圖沒變、冷卻表也沒有這張卡剛被使用的紀錄就再按，最多 3 次；已經用出（地圖讀得慢）就不再按，等到總時限
     try {
-        DailyWaitUntil(ctx,"按 " StrUpper(key) " 後地圖沒有改變",() => (m:=ReadGameMapId(pid))!="" && m!=before && GameCharacterLoaded(pid),DAILY_TELEPORT_TIMEOUT_MS)
+        Loop 3 {
+            srv:=0
+            try ReadGameServerTime(pid,&srv)
+            DailyKey(ctx,key)
+            last:=A_Index=3
+            try {
+                DailyWaitUntil(ctx,failText,moved,last ? left() : Min(DAILY_TELEPORT_RETRY_MS,left()))
+                break
+            } catch as e {
+                if last || e.Message!=failText || A_TickCount-start>=DAILY_TELEPORT_TIMEOUT_MS
+                    throw e
+                if DailyCardUsed(pid,cardId,srv) {
+                    DailyWaitUntil(ctx,failText,moved,left())
+                    break
+                }
+                EventLog(ctx.name,"DAILY_WARN","按 " StrUpper(key) " 後 " Round(DAILY_TELEPORT_RETRY_MS/1000) " 秒地圖沒變、卡片也沒用出（可能正在打怪 / 施放技能），再按一次（第 " (A_Index+1) " 次）")
+            }
+        }
     } catch as e {
         if required
             throw e
@@ -674,6 +701,14 @@ DailyTeleport(ctx, key, required:=true) {
         return
     }
     Sleep 2500
+}
+; 傳送卡按下後是否真的用出：道具冷卻表裡這張卡的使用時間在按鍵之後（讀不到冷卻表 / 不知道卡片 ID 時當作沒用出）
+DailyCardUsed(pid, cardId, srvPress) {
+    if cardId="" || srvPress<=0
+        return false
+    info:=""
+    try info:=GameCoolInfoByItem(pid,cardId)
+    return IsObject(info) && info.use>=srvPress-1
 }
 
 ; 開啟角色視窗（預設 C）與道具視窗（預設 I）。按鍵是開 / 關切換，所以每按一次都觀察
