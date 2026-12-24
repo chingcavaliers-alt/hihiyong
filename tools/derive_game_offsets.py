@@ -646,7 +646,12 @@ def compose(ref, deltas, vdelta, build, gaea_far=False):
             raise Derive(f"無法推算 {k}")
         else:
             out[k] = v
-    if "DailyStateRva" not in out and "GaeaInstanceRva" in out and not gaea_far:   # Gaea 單獨搬走時這個距離不成立
+    if "DailyStateRva" not in out and "DailyStateRva" in ref and "PartyInstanceRva" in ref and "PartyInstanceRva" in out:
+        # 12/24 6B2CF602：6B1759FE 起 Gaea 和每日任務狀態分開搬，Gaea-0x30B0 已經不成立（推出 0x181F250，實際在隊伍表前面）；
+        # 6B1A89E4 / 6B216B90 / 6B226BCE 都是 PartyInstanceRva-0x15F0 → 沿用參考版本和隊伍表的距離。讀取端會檢查日期 / 列數。
+        out["DailyStateRva"] = f"0x{int(out['PartyInstanceRva'], 16) + int(ref['DailyStateRva'], 16) - int(ref['PartyInstanceRva'], 16):X}"
+        out["DailyNote"] = "DailyStateRva 沿用參考版本和 PartyInstanceRva 的距離（推算當下沒辦法用資料確認）"
+    elif "DailyStateRva" not in out and "GaeaInstanceRva" in out and not gaea_far:   # Gaea 單獨搬走時這個距離不成立
         # 2026-11-22：推不出來時以前直接拿掉，下一版用這版當參考也沒有，6B013031 起一路都讀不到每日任務。
         # 6AEDB170 起每個版本都是 GaeaInstanceRva-0x30B0（11/22 6B019B54 實機核對），先用這個距離；讀取端會檢查日期 / 列數。
         out["DailyStateRva"] = f"0x{int(out['GaeaInstanceRva'], 16) - 0x30B0:X}"
